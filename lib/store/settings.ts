@@ -55,7 +55,7 @@ import { isTTSProviderEnabled } from '@/lib/audio/provider-enablement';
 const log = createLogger('Settings');
 
 /** Persisted-blob version for zustand's `persist` `migrate` ladder. */
-const SETTINGS_PERSIST_VERSION = 4;
+const SETTINGS_PERSIST_VERSION = 5;
 
 /**
  * Bound after the store exists; see `onWriteRefused` for why it is not inlined.
@@ -2488,6 +2488,17 @@ export const useSettingsStore = create<SettingsState>()(
           for (const pid of Object.keys(TTS_PROVIDERS) as BuiltInTTSProviderId[]) {
             const cfg = state.ttsProvidersConfig[pid];
             if (cfg) cfg.enabled = pid !== 'browser-native-tts';
+          }
+        }
+
+        // Update the previous ElevenLabs defaults once. Leave other voices and course bindings intact.
+        const elevenLabs = state.ttsProvidersConfig?.['elevenlabs-tts'];
+        if (version < 5 && elevenLabs && !elevenLabs.apiKey?.trim()) {
+          if (!elevenLabs.modelId || elevenLabs.modelId === 'eleven_multilingual_v2') {
+            elevenLabs.modelId = TTS_PROVIDERS['elevenlabs-tts'].defaultModelId;
+          }
+          if (state.ttsProviderId === 'elevenlabs-tts' && state.ttsVoice === 'EXAVITQu4vr4xnSDxMaL') {
+            state.ttsVoice = DEFAULT_TTS_VOICES['elevenlabs-tts'];
           }
         }
 

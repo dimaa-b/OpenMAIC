@@ -911,26 +911,27 @@ export const TTS_PROVIDERS: Record<BuiltInTTSProviderId, TTSProviderConfig> = {
     defaultBaseUrl: 'https://api.elevenlabs.io/v1',
     icon: '/logos/elevenlabs.svg',
     models: [
+      { id: 'eleven_v4', name: 'Eleven v4' },
       { id: 'eleven_multilingual_v2', name: 'Multilingual v2' },
       { id: 'eleven_flash_v2_5', name: 'Flash v2.5' },
       { id: 'eleven_flash_v2', name: 'Flash v2' },
     ],
-    defaultModelId: 'eleven_multilingual_v2',
+    defaultModelId: 'eleven_v4',
     // Free-tier-safe fallback set; account-specific/custom voices should come from /v2/voices dynamically later.
     voices: [
-      {
-        id: 'EXAVITQu4vr4xnSDxMaL',
-        name: 'Sarah',
-        language: 'en-US',
-        gender: 'female',
-        description: 'Confident and warm professional voice for clear narration',
-      },
       {
         id: 'Xb7hH8MSUJpSbSDYk0k2',
         name: 'Alice',
         language: 'en-GB',
         gender: 'female',
         description: 'Clear and engaging British educator voice for e-learning',
+      },
+      {
+        id: 'EXAVITQu4vr4xnSDxMaL',
+        name: 'Sarah',
+        language: 'en-US',
+        gender: 'female',
+        description: 'Confident and warm professional voice for clear narration',
       },
       {
         id: 'XrExE9yKIg1WjnnlVkGX',
@@ -1340,7 +1341,7 @@ export const DEFAULT_TTS_VOICES: Record<BuiltInTTSProviderId, string> = {
   'qwen-tts': 'Cherry',
   'voxcpm-tts': VOXCPM_AUTO_VOICE_ID,
   'doubao-tts': 'zh_female_vv_uranus_bigtts',
-  'elevenlabs-tts': 'EXAVITQu4vr4xnSDxMaL',
+  'elevenlabs-tts': 'Xb7hH8MSUJpSbSDYk0k2',
   'minimax-tts': 'female-yujie',
   'lemonade-tts': 'af_heart',
   'browser-native-tts': 'default',
@@ -1353,7 +1354,7 @@ export const DEFAULT_TTS_MODELS: Record<BuiltInTTSProviderId, string> = {
   'qwen-tts': 'qwen3-tts-flash',
   'voxcpm-tts': VOXCPM_VLLM_MODEL_ID,
   'doubao-tts': '',
-  'elevenlabs-tts': 'eleven_multilingual_v2',
+  'elevenlabs-tts': 'eleven_v4',
   'minimax-tts': 'speech-2.8-hd',
   'lemonade-tts': 'kokoro-v1',
   'browser-native-tts': '',

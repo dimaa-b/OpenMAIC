@@ -1167,6 +1167,7 @@ async function generateElevenLabsTTS(
   signal: AbortSignal,
 ): Promise<TTSGenerationResult> {
   const baseUrl = config.baseUrl || TTS_PROVIDERS['elevenlabs-tts'].defaultBaseUrl;
+  const modelId = config.modelId || TTS_PROVIDERS['elevenlabs-tts'].defaultModelId;
   const requestedFormat = config.format || 'mp3';
   const clampedSpeed = Math.min(1.2, Math.max(0.7, config.speed || 1.0));
   const outputFormatMap: Record<string, string> = {
@@ -1190,11 +1191,12 @@ async function generateElevenLabsTTS(
       },
       body: JSON.stringify({
         text,
-        model_id: config.modelId || 'eleven_multilingual_v2',
+        model_id: modelId,
         voice_settings: {
           stability: 0.5,
           similarity_boost: 0.75,
-          speed: clampedSpeed,
+          // Eleven v4 supports stability and similarity, but no synthesis speed.
+          ...(modelId !== 'eleven_v4' ? { speed: clampedSpeed } : {}),
         },
       }),
       signal,
