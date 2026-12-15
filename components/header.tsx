@@ -10,6 +10,7 @@ import { HeaderControls } from './stage/header-controls';
 
 interface HeaderProps {
   readonly currentSceneTitle: string;
+  readonly liveTeacher?: ReactNode;
   readonly mode?: StageMode;
   readonly proModeActive?: boolean;
   readonly canEdit?: boolean;
@@ -33,6 +34,7 @@ interface HeaderProps {
 
 export function Header({
   currentSceneTitle,
+  liveTeacher,
   mode,
   proModeActive,
   canEdit,
@@ -89,6 +91,7 @@ export function Header({
 
         {/* Standalone classroom keeps the full cluster. Workbench-attached
             classrooms omit both the global capsule and course share/export. */}
+        {liveTeacher}
         <HeaderControls
           mode={mode}
           proModeActive={proModeActive}

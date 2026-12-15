@@ -18,6 +18,7 @@ import { useSettingsStore } from '@/lib/store/settings';
 import { useI18n } from '@/lib/hooks/use-i18n';
 import { SceneSidebar } from '@/components/stage/scene-sidebar';
 import { Header } from '@/components/header';
+import { LiveTeacher } from './LiveTeacher';
 import { CanvasArea } from '@/components/canvas/canvas-area';
 import { Roundtable } from '@/components/roundtable';
 import { PlaybackEngine, computePlaybackView, shouldAutoResumeLecture } from '@/lib/playback';
@@ -1690,6 +1691,24 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
             before the parent flips mode to 'edit'. */}
           {!isPresenting && !hideHeader && (
             <Header
+              liveTeacher={
+                mode === 'playback' && currentScene?.type === 'slide' && !isPendingScene ? (
+                  <LiveTeacher
+                    scene={currentScene}
+                    course={stage?.name ?? ''}
+                    actionIndex={currentPlaybackActionIndex ?? 0}
+                    blocked={
+                      chatSessionType === 'qa' ||
+                      chatSessionType === 'discussion' ||
+                      engineMode === 'live'
+                    }
+                    playing={engineMode === 'playing'}
+                    pauseLecture={() => {
+                      if (engineRef.current?.getMode() === 'playing') void handlePlayPause();
+                    }}
+                  />
+                ) : undefined
+              }
               currentSceneTitle={
                 currentScene?.title ||
                 (isCourseComplete && isPendingScene ? t('stage.courseComplete') : '')
