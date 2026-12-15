@@ -1040,6 +1040,7 @@
     "analyzingCourseMaterial": "Dokumente werden analysiert",
     "analyzingCourseMaterialDesc": "Dokumentstruktur und Inhalte werden extrahiert…",
     "courseMaterialLoadFailed": "Kursmaterial konnte nicht geladen werden. Bitte versuche es erneut.",
+    "courseMaterialUploadLimit": "Die Datei überschreitet das Upload-Limit des Servers. Teilen Sie sie auf oder verwenden Sie den integrierten PDF-Parser.",
     "courseMaterialParseFailed": "Kursmaterial konnte nicht verarbeitet werden",
     "streamNotReadable": "Generierungsstream konnte nicht gelesen werden",
     "generatingOutlines": "Kursgliederung wird erstellt",

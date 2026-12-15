@@ -1040,6 +1040,7 @@
     "analyzingCourseMaterial": "ドキュメントを分析中",
     "analyzingCourseMaterialDesc": "ドキュメントの構造と内容を抽出しています...",
     "courseMaterialLoadFailed": "教材の読み込みに失敗しました。もう一度お試しください",
+    "courseMaterialUploadLimit": "サーバーのアップロード上限を超えています。ファイルを分割するか、内蔵の PDF パーサーを使用してください。",
     "courseMaterialParseFailed": "教材の解析に失敗しました",
     "streamNotReadable": "生成ストリームを読み取れません",
     "generatingOutlines": "コースアウトラインを作成中",

@@ -1040,6 +1040,7 @@
     "analyzingCourseMaterial": "Analizando documentos",
     "analyzingCourseMaterialDesc": "Extrayendo la estructura y el contenido de los documentos...",
     "courseMaterialLoadFailed": "Error al cargar el material del curso, inténtalo de nuevo",
+    "courseMaterialUploadLimit": "El archivo supera el límite de carga del servidor. Divídelo o usa el lector de PDF integrado.",
     "courseMaterialParseFailed": "Error al procesar el material del curso",
     "streamNotReadable": "No se puede leer el stream de generación",
     "generatingOutlines": "Redactando el esquema del curso",

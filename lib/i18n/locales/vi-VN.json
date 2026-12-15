@@ -1040,6 +1040,7 @@
     "analyzingCourseMaterial": "Đang phân tích tài liệu",
     "analyzingCourseMaterialDesc": "Đang bóc tách cấu trúc và nội dung tài liệu…",
     "courseMaterialLoadFailed": "Không nạp được tài liệu bài học, vui lòng thử lại",
+    "courseMaterialUploadLimit": "Tệp vượt quá giới hạn tải lên của máy chủ. Hãy chia nhỏ tệp hoặc dùng trình phân tích PDF tích hợp.",
     "courseMaterialParseFailed": "Đọc tài liệu bài học không thành công",
     "streamNotReadable": "Không đọc được luồng dữ liệu tạo bài",
     "generatingOutlines": "Đang dựng đề cương bài học",

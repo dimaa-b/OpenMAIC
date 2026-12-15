@@ -34,12 +34,14 @@ import {
   storeImages,
 } from '@/lib/utils/image-storage';
 import { getCurrentModelConfig, getStageRoutesHeaderValue } from '@/lib/utils/model-config';
+import { parseCourseFile } from '@/lib/document/parse-course-file';
 import { resolveSessionDocumentSources } from '@/lib/document/session-sources';
 import { MAX_VISION_IMAGES } from '@/lib/constants/generation';
 import {
   MAX_DOCUMENT_BUNDLE_FILES,
   MAX_DOCUMENT_BUNDLE_TOTAL_SIZE_BYTES,
   buildDocumentBundle,
+  fitCourseImages,
   type ParsedDocumentPart,
 } from '@/lib/document/bundle';
 import { buildVideoManifestFromOutlines } from '@/lib/media/video-manifest';
@@ -373,17 +375,7 @@ function GenerationPreviewContent() {
             if (providerConfig?.accessKeySecret?.trim()) {
               parseFormData.append('accessKeySecret', providerConfig.accessKeySecret);
             }
-            const parseResponse = await fetch('/api/extract-document', {
-              method: 'POST',
-              body: parseFormData,
-              signal,
-            });
-            if (!parseResponse.ok) throw new Error(t('generation.courseMaterialParseFailed'));
-            const parseResult = await parseResponse.json();
-            if (!parseResult.success || !parseResult.data) {
-              throw new Error(t('generation.courseMaterialParseFailed'));
-            }
-            const parseData = parseResult.data;
+            const parseData = await parseCourseFile(documentFile, parseFormData, signal, t);
             const rawImages = parseData.metadata?.pdfImages;
             const images = rawImages
               ? rawImages.map((img: ParsedDocumentResponseImage) => ({
@@ -410,8 +402,8 @@ function GenerationPreviewContent() {
                 order: source.order,
                 providerId,
               },
-              text: parseData.text as string,
-              rawTextLength: (parseData.text as string).length,
+              text: parseData.text,
+              rawTextLength: parseData.text.length,
               pageCount: parseData.metadata?.pageCount,
               images,
             };
@@ -419,9 +411,10 @@ function GenerationPreviewContent() {
         );
 
         const bundle = buildDocumentBundle(parsedParts);
-        const imageStorageIds = await storeImages(bundle.images);
+        const courseImages = fitCourseImages(bundle.images);
+        const imageStorageIds = await storeImages(courseImages);
 
-        const pdfImages: PdfImage[] = bundle.images.map((img, i) => ({
+        const pdfImages: PdfImage[] = courseImages.map((img, i) => ({
           id: img.id,
           src: '',
           pageNumber: img.pageNumber,
@@ -453,11 +446,12 @@ function GenerationPreviewContent() {
         if (bundle.totalRawTextLength > bundle.textContentBudget) {
           warnings.push(t('generation.textTruncated', { n: bundle.textContentBudget }));
         }
-        if (bundle.totalImageCount > MAX_VISION_IMAGES) {
+        const visionCount = Math.min(courseImages.length, MAX_VISION_IMAGES);
+        if (bundle.totalImageCount > visionCount) {
           warnings.push(
             t('generation.imageTruncated', {
               total: bundle.totalImageCount,
-              max: MAX_VISION_IMAGES,
+              max: visionCount,
             }),
           );
         }

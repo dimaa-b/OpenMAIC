@@ -1040,6 +1040,7 @@
     "analyzingCourseMaterial": "Analyse des documents",
     "analyzingCourseMaterialDesc": "Extraction de la structure et du contenu des documents…",
     "courseMaterialLoadFailed": "Échec du chargement du support de cours, veuillez réessayer",
+    "courseMaterialUploadLimit": "Ce fichier dépasse la limite du serveur. Divisez-le ou utilisez le lecteur PDF intégré.",
     "courseMaterialParseFailed": "Échec de l’analyse du support de cours",
     "streamNotReadable": "Impossible de lire le flux de génération",
     "generatingOutlines": "Rédaction du plan du cours",

@@ -1040,6 +1040,7 @@
     "analyzingCourseMaterial": "تحليل المستندات",
     "analyzingCourseMaterialDesc": "جارٍ استخراج هيكل المستند ومحتواه...",
     "courseMaterialLoadFailed": "فشل تحميل مادة المقرر، يرجى المحاولة مرة أخرى",
+    "courseMaterialUploadLimit": "يتجاوز الملف حد الرفع على الخادم. قسّم الملف أو استخدم قارئ PDF المدمج.",
     "courseMaterialParseFailed": "فشل تحليل مادة المقرر",
     "streamNotReadable": "تعذرت قراءة تدفق التوليد",
     "generatingOutlines": "صياغة مخطط المقرر",

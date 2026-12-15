@@ -212,6 +212,11 @@ export const PROVIDERS: Record<ProviderId, ProviderConfig> = {
           },
         },
       },
+      {
+        id: 'gpt-6.2-sol',
+        name: 'GPT-6.2 Sol',
+        capabilities: { streaming: true, tools: true, vision: true },
+      },
     ],
   },
 

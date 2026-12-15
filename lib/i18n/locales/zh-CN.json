@@ -1040,6 +1040,7 @@
     "analyzingCourseMaterial": "解析文档",
     "analyzingCourseMaterialDesc": "正在提取文档结构和内容...",
     "courseMaterialLoadFailed": "无法加载课程材料，请重试",
+    "courseMaterialUploadLimit": "文件超出服务器上传限制。请拆分文件或使用内置 PDF 解析器。",
     "courseMaterialParseFailed": "课程材料解析失败",
     "streamNotReadable": "无法读取生成数据流",
     "generatingOutlines": "生成课程大纲",

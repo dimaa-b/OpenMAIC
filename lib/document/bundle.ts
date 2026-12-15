@@ -178,6 +178,21 @@ export function sortDocumentImagesForVision<
   });
 }
 
+// Images are sent again as data URLs on both outline and scene requests. Budget
+// the entire bundle, not each file separately. Keep the original IDs and order.
+export const MAX_COURSE_IMAGE_BYTES = 3 * 1024 * 1024;
+
+export function fitCourseImages(images: DocumentBundleResult['images']) {
+  let remaining = MAX_COURSE_IMAGE_BYTES;
+  const selected = new Set<string>();
+  for (const image of sortDocumentImagesForVision(images)) {
+    if (image.src.length > remaining) continue;
+    remaining -= image.src.length;
+    selected.add(image.id);
+  }
+  return images.filter((image) => selected.has(image.id));
+}
+
 export function buildDocumentBundle(
   parts: ParsedDocumentPart[],
   options?: { maxChars?: number; maxVisionImages?: number },

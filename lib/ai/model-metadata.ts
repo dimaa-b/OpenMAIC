@@ -278,6 +278,8 @@ const openaiGpt56Effort: ThinkingCapability = {
 };
 
 const THINKING_CAPABILITIES: Record<string, ThinkingCapability> = {
+  // The Sol gateway uses its own reasoning defaults; do not send extra controls.
+  [getModelMetadataKey('openai', 'gpt-6.2-sol')]: fixedThinkingCapability,
   [getModelMetadataKey('openai', 'gpt-5.6')]: openaiGpt56Effort,
   [getModelMetadataKey('openai', 'gpt-5.6-terra')]: openaiGpt56Effort,
   [getModelMetadataKey('openai', 'gpt-5.6-luna')]: openaiGpt56Effort,

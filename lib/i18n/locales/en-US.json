@@ -1040,6 +1040,7 @@
     "analyzingCourseMaterial": "Analyzing documents",
     "analyzingCourseMaterialDesc": "Extracting document structure and content...",
     "courseMaterialLoadFailed": "Failed to load course material, please try again",
+    "courseMaterialUploadLimit": "This file exceeds the server upload limit. Split it or use the built-in PDF parser.",
     "courseMaterialParseFailed": "Course material parsing failed",
     "streamNotReadable": "Unable to read generation stream",
     "generatingOutlines": "Drafting Course Outline",

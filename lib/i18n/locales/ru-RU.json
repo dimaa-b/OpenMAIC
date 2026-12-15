@@ -1040,6 +1040,7 @@
     "analyzingCourseMaterial": "Анализ документов",
     "analyzingCourseMaterialDesc": "Извлечение структуры и содержимого документа...",
     "courseMaterialLoadFailed": "Не удалось загрузить материал курса, попробуйте снова",
+    "courseMaterialUploadLimit": "Файл превышает лимит загрузки на сервер. Разделите его или используйте встроенный обработчик PDF.",
     "courseMaterialParseFailed": "Ошибка обработки материала курса",
     "streamNotReadable": "Не удалось прочитать поток генерации",
     "generatingOutlines": "Создание структуры курса",
