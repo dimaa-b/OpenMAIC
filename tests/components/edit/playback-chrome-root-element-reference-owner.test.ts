@@ -440,6 +440,20 @@ describe('PlaybackChromeRoot element-reference ownership', () => {
     });
   }
 
+  it('keeps Live Teacher mounted on interactive pages, even without prerecorded actions', async () => {
+    stageState.scenes = [scene, interactiveScene, secondScene];
+    await renderOwner();
+    const button = () => container.querySelector('button[aria-label="Start Live Teacher"]');
+    const initial = button();
+    expect(initial).not.toBeNull();
+    stageState.currentSceneId = interactiveScene.id;
+    await rerenderOwner();
+    expect(button()).toBe(initial);
+    stageState.currentSceneId = secondScene.id;
+    await rerenderOwner();
+    expect(button()).toBe(initial);
+  });
+
   it('selects the stage snapshot whiteboard and sends an identity-only reference', async () => {
     const board = {
       id: 'board',

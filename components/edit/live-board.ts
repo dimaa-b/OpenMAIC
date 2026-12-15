@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { sceneText } from './live-scene';
 import { create } from 'zustand';
 import type { Scene, Whiteboard } from '@/lib/types/stage';
 import type { Action } from '@/lib/types/action';
@@ -198,20 +199,21 @@ export async function executeClassroomTool(
   const before = useLiveBoard.getState().sheet;
   if (e.tool === 'classroom_slide') {
     const { action, phrase } = slideAction.parse(e.args);
-    if (scene.content.type !== 'slide') throw Error('No active slide.');
-    const elements = scene.content.canvas.elements.flatMap((el) =>
-      el.type === 'text' ? [{ id: el.id, text: slideWords(el.content) }] : [],
-    );
     if (action === 'read')
       return {
         label: 'Read the current slide',
         result: JSON.stringify({
           title: scene.title,
-          text: elements.map((el) => el.text),
+          text: sceneText(scene),
           board: before?.summary,
         }),
       };
     if (action === 'highlight') {
+      if (scene.content.type !== 'slide')
+        throw Error('Spotlight requires a slide. Use the board for this activity.');
+      const elements = scene.content.canvas.elements.flatMap((el) =>
+        el.type === 'text' ? [{ id: el.id, text: slideWords(el.content) }] : [],
+      );
       const term = phrase.trim().toLocaleLowerCase();
       const target = term && elements.find((el) => el.text.toLocaleLowerCase().includes(term));
       if (!target) throw Error('That phrase is not visible on this slide.');
@@ -220,9 +222,9 @@ export async function executeClassroomTool(
       await engine.execute({ type: 'spotlight', elementId: target.id, id: e.id });
       return { label: `Highlighted “${phrase}”` };
     }
-    if (!move(action === 'next' ? 1 : -1)) throw Error('No adjacent lecture slide.');
+    if (!move(action === 'next' ? 1 : -1)) throw Error('No adjacent lesson page.');
     return {
-      label: action === 'next' ? 'Advanced to the next slide' : 'Returned to the previous slide',
+      label: action === 'next' ? 'Advanced to the next page' : 'Returned to the previous page',
     };
   }
   if (e.tool !== 'classroom_board') throw Error('Unsupported classroom action.');

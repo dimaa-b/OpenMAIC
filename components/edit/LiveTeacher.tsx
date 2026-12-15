@@ -6,26 +6,9 @@ import { createPortal } from 'react-dom';
 import { executeClassroomTool, releaseBoard, type ClassroomEvent } from './live-board';
 import { toast } from 'sonner';
 import type { Scene } from '@/lib/types/stage';
+import { lessonText } from './live-scene';
 
 const BRIDGE = 'http://127.0.0.1:43172';
-
-function lessonText(scene: Scene, course: string, actionIndex: number) {
-  const slide = scene.content.type === 'slide' ? scene.content.canvas.elements : [];
-  const text = slide.flatMap((e) => (e.type === 'text' ? [e.content] : [])).join(' ');
-  const template = document.createElement('template');
-  template.innerHTML = text;
-  const notes = (scene.actions ?? [])
-    .slice(actionIndex)
-    .flatMap((a) => (a.type === 'speech' ? [a.text] : []));
-  return [
-    course.slice(0, 200),
-    scene.title?.slice(0, 300),
-    (template.content.textContent || '').replace(/\s+/g, ' ').slice(0, 2400),
-    notes.length ? 'Remaining explanation: ' + notes.join(' ').slice(0, 5500) : '',
-  ]
-    .filter(Boolean)
-    .join('\n');
-}
 
 async function request(path: string, data: object, signal?: AbortSignal) {
   const response = await fetch(path, {
@@ -185,18 +168,31 @@ export function LiveTeacher({
     (c: Call) => {
       const { scene, course, actionIndex } = current.current;
       if (!c.ready || !c.token || c.slide === scene.id || c !== call.current) return;
-      if (c.slide) releaseBoard();
+      const pageChanged = !!c.slide;
+      if (pageChanged) releaseBoard();
+      c.lastHeard = 0;
+      window.clearTimeout(c.idleTimer);
+      c.idleTimer = window.setTimeout(() => {
+        if (call.current === c && !c.lastHeard) {
+          setActivity('Listening');
+          add('Ask your question aloud or select Draw it to start with a diagram.');
+        }
+      }, 9000);
       c.slide = scene.id;
       setActivity('Preparing lesson');
       add(scene.title || 'Current slide');
       void request(
         BRIDGE + '/teach',
-        { token: c.token, scene: scene.id, lesson: lessonText(scene, course, actionIndex) },
+        {
+          token: c.token,
+          scene: scene.id,
+          lesson: lessonText(scene, course, pageChanged ? 0 : actionIndex),
+        },
         c.controller.signal,
       ).catch(() => {
-        if (call.current === c) {
-          c.slide = undefined;
-          add('Could not send this slide. You can still ask a question.');
+        if (call.current === c && c.slide === scene.id) {
+          setActivity('Listening');
+          add('Could not send this page. You can still ask a question.');
         }
       });
     },
@@ -376,12 +372,6 @@ export function LiveTeacher({
           setStatus('live');
           teach(c);
           void followTools(c);
-          c.idleTimer = window.setTimeout(() => {
-            if (call.current === c && !c.lastHeard) {
-              setActivity('Listening');
-              add('Say “start the lesson” or ask a question.');
-            }
-          }, 9000);
         }
         if (
           event.type === 'turn.created' ||
@@ -503,7 +493,7 @@ export function LiveTeacher({
                   title="Previous slide"
                   aria-label="Previous slide"
                   onClick={() => {
-                    if (!move(-1)) add('No previous lecture slide.');
+                    if (!move(-1)) add('This is the first page.');
                   }}
                 >
                   ←
@@ -513,7 +503,7 @@ export function LiveTeacher({
                   title="Next slide"
                   aria-label="Next slide"
                   onClick={() => {
-                    if (!move(1)) add('No next lecture slide.');
+                    if (!move(1)) add('This is the last available page.');
                   }}
                 >
                   →

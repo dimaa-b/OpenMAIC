@@ -155,6 +155,11 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
     const currentScene = getCurrentScene();
     const [liveControls, setLiveControls] = useState<HTMLDivElement | null>(null);
     const [teacherActive, setTeacherActive] = useState(false);
+    const teacherActiveRef = useRef(false);
+    const handleTeacherActivity = useCallback((active: boolean) => {
+      teacherActiveRef.current = active;
+      setTeacherActive(active);
+    }, []);
     const piChatEnabled = isPiChatEnabled();
     const coursewareReferenceEnabled = isCoursewareReferenceEnabled();
     const [elementPickActive, setElementPickActiveState] = useState(false);
@@ -915,7 +920,13 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
             if (autoPlayLecture) {
               setTimeout(() => {
                 const stageState = useStageStore.getState();
-                if (!useSettingsStore.getState().autoPlayLecture) return;
+                // A Live call can begin during the delay after the last recorded line.
+                if (
+                  teacherActiveRef.current ||
+                  engineRef.current !== engine ||
+                  !useSettingsStore.getState().autoPlayLecture
+                )
+                  return;
                 const allScenes = stageState.scenes;
                 const curId = stageState.currentSceneId;
                 const idx = allScenes.findIndex((s) => s.id === curId);
@@ -955,6 +966,7 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
         activeSceneIdRef.current = currentScene.id;
 
         // Auto-start if triggered by auto-play scene advance
+        if (teacherActiveRef.current) autoStartRef.current = false;
         if (autoStartRef.current) {
           autoStartRef.current = false;
           (async () => {
@@ -968,7 +980,7 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
               lectureSessionIdRef.current = sessionId;
               lectureActionCounterRef.current = 0;
             }
-            if (engineRef.current !== engine) return;
+            if (engineRef.current !== engine || teacherActiveRef.current) return;
             engine.start();
           })();
         } else {
@@ -1728,6 +1740,7 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
               mode={mode}
               engineState={canvasEngineState}
               isLiveSession={
+                teacherActive ||
                 chatIsStreaming ||
                 chatIsSoftClosing ||
                 isTopicPending ||
@@ -1781,10 +1794,10 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
             />
           </div>
 
-          {mode === 'playback' && currentScene?.type === 'slide' && !isPendingScene && (
+          {mode === 'playback' && currentScene && !isPendingScene && (
             <LiveTeacher
               controls={liveControls}
-              onActiveChange={setTeacherActive}
+              onActiveChange={handleTeacherActivity}
               scene={currentScene}
               course={stage?.name ?? ''}
               actionIndex={currentPlaybackActionIndex ?? 0}
@@ -1799,7 +1812,7 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
               }}
               move={(step) => {
                 const target = scenes[currentSceneIndex + step];
-                if (!target || target.type !== 'slide') return false;
+                if (!target) return false;
                 void gatedSceneSwitch(target.id);
                 return true;
               }}
