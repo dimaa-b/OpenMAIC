@@ -31,7 +31,7 @@ interface ChatSessionProps {
 }
 
 const AVATARS = {
-  teacher: '/avatars/teacher.png',
+  teacher: '/avatars/teacher-2.png',
   user: '/avatars/user.png',
 };
 

@@ -50,6 +50,7 @@ import { useSettingsStore } from '@/lib/store/settings';
 import { isTTSProviderEnabled } from '@/lib/audio/provider-enablement';
 import { detectSpeechLang } from '@/lib/audio/browser-tts-preview';
 import { createLogger } from '@/lib/logger';
+import { toast } from 'sonner';
 
 const log = createLogger('PlaybackEngine');
 
@@ -571,6 +572,29 @@ export class PlaybackEngine {
     // the current action.  On restore the same action will be replayed — this
     // is the desired behaviour for speech (user may have only heard half).
     this.callbacks.onProgress?.(this.getSnapshot());
+
+    // Keep the cursor on this line until its cached teacher audio is ready.
+    // A pause, seek or scene change while waiting must not start stale audio.
+    if (
+      action.type === 'speech' &&
+      action.audioId &&
+      /^tts_(?:request_)?s\d+_/.test(action.audioId)
+    ) {
+      const stageId = this.scenes[this.sceneIndex].stageId;
+      this.audioPlayer.stop();
+      try {
+        const { refreshTeacherClip } = await import('@/lib/audio/refresh-teacher-clip');
+        if (!this.isCurrentGeneration(generation)) return;
+        await refreshTeacherClip(stageId, action.audioId, action.text);
+      } catch (error) {
+        if (!this.isCurrentGeneration(generation)) return;
+        log.error('Could not update teacher narration', error);
+        this.pause();
+        toast.error('Could not load Alice’s narration. Press Play to retry.');
+        return;
+      }
+      if (!this.isCurrentGeneration(generation)) return;
+    }
 
     this.actionIndex++;
 

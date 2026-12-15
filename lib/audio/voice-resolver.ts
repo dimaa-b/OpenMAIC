@@ -2,6 +2,7 @@ import type { TTSProviderId } from '@/lib/audio/types';
 import { isCustomTTSProvider } from '@/lib/audio/types';
 import type { AgentConfig } from '@/lib/orchestration/registry/types';
 import {
+  ALICE_VOICE_ID,
   isQwenCatalogVoice,
   isQwenCloneVoice,
   isQwenVoiceCloneModel,
@@ -38,12 +39,22 @@ export type AgentVoiceOverrides = Record<string, AgentVoiceOverride>;
 
 type ProviderConfigMap = Record<string, TTSEnablementConfig | undefined>;
 
-/** Prefer a persisted narrator binding, retaining the global fallback when it is unusable. */
+/** Prefer the active managed teacher; otherwise honor a usable course binding. */
 export function resolveNarratorVoiceBinding(
   bound: AgentConfig['voiceConfig'] | undefined,
   globalVoice: ResolvedVoice,
   providerConfigs: ProviderConfigMap,
 ): ResolvedVoice {
+  // A generated teacher can carry an older course-specific voice. The selected
+  // managed Alice voice must win in both lectures and live teacher replies.
+  if (
+    globalVoice.providerId === 'elevenlabs-tts' &&
+    globalVoice.voiceId === ALICE_VOICE_ID &&
+    providerConfigs['elevenlabs-tts']?.isServerConfigured &&
+    isTTSProviderEnabled('elevenlabs-tts', providerConfigs['elevenlabs-tts'])
+  ) {
+    return { ...globalVoice, modelId: TTS_PROVIDERS['elevenlabs-tts'].defaultModelId };
+  }
   if (
     bound &&
     bound.voiceId.trim() &&

@@ -1138,7 +1138,7 @@ function InstructorMessageBubble({
  *  roundtable's `DEFAULT_TEACHER_AVATAR`, so the instructor's face is
  *  decoupled from the OpenMAIC classroom teacher avatar; changing one
  *  never affects the other. */
-const PBL_INSTRUCTOR_AVATAR = '/avatars/instructor.png';
+const PBL_INSTRUCTOR_AVATAR = '/avatars/teacher-2.png';
 
 const INSTRUCTOR_AVATAR_RING =
   'h-8 w-8 overflow-hidden rounded-full border border-primary/35 bg-primary/15 shadow-[0_0_22px_rgba(169,148,255,0.22)]';

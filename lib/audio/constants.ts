@@ -116,6 +116,9 @@ export function resolveTTSModelForVoice(
     : TTS_PROVIDERS['qwen-tts'].defaultModelId;
 }
 
+export const ALICE_VOICE_ID = 'Xb7hH8MSUJpSbSDYk0k2';
+export const DANIEL_VOICE_ID = 'onwK4e9ZLuTAKqWW03F9';
+
 export const TTS_PROVIDERS: Record<BuiltInTTSProviderId, TTSProviderConfig> = {
   'openai-tts': {
     id: 'openai-tts',
@@ -920,7 +923,7 @@ export const TTS_PROVIDERS: Record<BuiltInTTSProviderId, TTSProviderConfig> = {
     // Free-tier-safe fallback set; account-specific/custom voices should come from /v2/voices dynamically later.
     voices: [
       {
-        id: 'Xb7hH8MSUJpSbSDYk0k2',
+        id: ALICE_VOICE_ID,
         name: 'Alice',
         language: 'en-GB',
         gender: 'female',
@@ -955,7 +958,7 @@ export const TTS_PROVIDERS: Record<BuiltInTTSProviderId, TTSProviderConfig> = {
         description: 'Smooth and trustworthy voice for polished classroom audio',
       },
       {
-        id: 'onwK4e9ZLuTAKqWW03F9',
+        id: DANIEL_VOICE_ID,
         name: 'Daniel',
         language: 'en-GB',
         gender: 'male',
@@ -1341,7 +1344,7 @@ export const DEFAULT_TTS_VOICES: Record<BuiltInTTSProviderId, string> = {
   'qwen-tts': 'Cherry',
   'voxcpm-tts': VOXCPM_AUTO_VOICE_ID,
   'doubao-tts': 'zh_female_vv_uranus_bigtts',
-  'elevenlabs-tts': 'Xb7hH8MSUJpSbSDYk0k2',
+  'elevenlabs-tts': ALICE_VOICE_ID,
   'minimax-tts': 'female-yujie',
   'lemonade-tts': 'af_heart',
   'browser-native-tts': 'default',

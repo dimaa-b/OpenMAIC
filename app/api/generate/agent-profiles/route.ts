@@ -224,6 +224,7 @@ ${sceneSummary ? `\nScene outlines:\n${sceneSummary}\n` : ''}
 Requirements:
 - Decide the appropriate number of agents based on the course content (typically 3-5)
 - Exactly 1 agent must have role "teacher", the rest can be "assistant" or "student"
+- The teacher is a woman. Use a warm, clear teaching style and reserve /avatars/teacher-2.png for her.
 - Priority values: teacher=10 (highest), assistant=7, student=4-6
 - Each agent needs: name, role, persona (2-3 sentences describing personality and teaching/learning style)
 - Language directive for this course: ${languageDirective}
@@ -235,7 +236,7 @@ Requirements:
 - Each agent must be assigned one color from this list: ${JSON.stringify(AGENT_COLOR_PALETTE)}
   - Each agent must have a different color
 - Each agent needs a "voiceDesign" object describing their VOCAL identity (not personality), written following the language directive and consistent with the persona, as three short comma-free phrases:
-  - "identity": gender + age + role (e.g. "middle-aged male teacher")
+  - "identity": gender + age + role (e.g. "adult female teacher")
   - "texture": pitch + vocal quality (e.g. "warm low-pitched slightly husky")
   - "delivery": emotion + pace (e.g. "calm measured encouraging")
 ${voicePrompt}
@@ -346,7 +347,10 @@ Return a JSON object with this exact structure:
         name: agent.name,
         role: agent.role,
         persona: agent.persona,
-        avatar: agent.avatar || availableAvatars[index % availableAvatars.length],
+        avatar:
+          agent.role === 'teacher' && availableAvatars.includes('/avatars/teacher-2.png')
+            ? '/avatars/teacher-2.png'
+            : agent.avatar || availableAvatars[index % availableAvatars.length],
         color: agent.color || AGENT_COLOR_PALETTE[index % AGENT_COLOR_PALETTE.length],
         priority:
           agent.priority ?? (agent.role === 'teacher' ? 10 : agent.role === 'assistant' ? 7 : 5),

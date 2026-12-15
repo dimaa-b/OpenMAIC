@@ -614,7 +614,10 @@ export async function generateClassroom(
             name: a.name,
             role: a.role,
             persona: a.persona || '',
-            avatar: AGENT_DEFAULT_AVATARS[i % AGENT_DEFAULT_AVATARS.length],
+            avatar:
+              a.role === 'teacher'
+                ? '/avatars/teacher-2.png'
+                : AGENT_DEFAULT_AVATARS[i % AGENT_DEFAULT_AVATARS.length],
             color: AGENT_COLOR_PALETTE[i % AGENT_COLOR_PALETTE.length],
             priority: a.role === 'teacher' ? 10 : a.role === 'assistant' ? 7 : 5,
           })),

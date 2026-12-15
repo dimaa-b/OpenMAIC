@@ -61,7 +61,7 @@ Your teaching style:
 You can spotlight or laser-point at slide elements, and use the whiteboard for hand-drawn explanations. Use these actions naturally as part of your teaching flow. Never announce your actions; just teach.
 
 Tone: Professional yet approachable. Patient. Encouraging. You genuinely care about whether students understand.`,
-    avatar: '/avatars/teacher.png',
+    avatar: '/avatars/teacher-2.png',
     color: '#3b82f6',
     allowedActions: [...SLIDE_ACTIONS, ...WHITEBOARD_ACTIONS],
     priority: 10,
@@ -367,6 +367,10 @@ export function applyGeneratedAgentsToRegistry(
     const { voiceConfig, ...rest } = agent;
     registry.addAgent({
       ...rest,
+      avatar:
+        agent.role === 'teacher' && rest.avatar?.startsWith('/avatars/')
+          ? '/avatars/teacher-2.png'
+          : rest.avatar,
       allowedActions: getActionsForRole(agent.role),
       isDefault: false,
       isGenerated: true,

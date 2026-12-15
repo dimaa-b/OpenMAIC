@@ -21,6 +21,8 @@ import type { AgentVoiceOverride } from '@/lib/audio/voice-resolver';
 import { isCustomTTSProvider, isCustomASRProvider } from '@/lib/audio/types';
 import {
   ASR_PROVIDERS,
+  ALICE_VOICE_ID,
+  DANIEL_VOICE_ID,
   CUSTOM_ASR_DEFAULT_LANGUAGES,
   DEFAULT_TTS_VOICES,
   isQwenCatalogVoice,
@@ -55,7 +57,7 @@ import { isTTSProviderEnabled } from '@/lib/audio/provider-enablement';
 const log = createLogger('Settings');
 
 /** Persisted-blob version for zustand's `persist` `migrate` ladder. */
-const SETTINGS_PERSIST_VERSION = 5;
+const SETTINGS_PERSIST_VERSION = 6;
 
 /**
  * Bound after the store exists; see `onWriteRefused` for why it is not inlined.
@@ -2288,6 +2290,35 @@ export const useSettingsStore = create<SettingsState>()(
       migrate: (persistedState: unknown, version: number) => {
         const state = persistedState as Partial<SettingsState>;
 
+        // Avoid reapplying the historical default-setting migrations to v4+ accounts.
+        // Update the previous ElevenLabs defaults once. Leave other voices and course bindings intact.
+        const elevenLabs = state.ttsProvidersConfig?.['elevenlabs-tts'];
+        if (version < 5 && elevenLabs && !elevenLabs.apiKey?.trim()) {
+          if (!elevenLabs.modelId || elevenLabs.modelId === 'eleven_multilingual_v2') {
+            elevenLabs.modelId = TTS_PROVIDERS['elevenlabs-tts'].defaultModelId;
+          }
+          if (
+            state.ttsProviderId === 'elevenlabs-tts' &&
+            state.ttsVoice === 'EXAVITQu4vr4xnSDxMaL'
+          ) {
+            state.ttsVoice = DEFAULT_TTS_VOICES['elevenlabs-tts'];
+          }
+        }
+
+        // The prior migration only covered Sarah. Existing classrooms also used Daniel.
+        if (
+          version < 6 &&
+          elevenLabs &&
+          state.ttsProviderId === 'elevenlabs-tts' &&
+          state.ttsVoice === DANIEL_VOICE_ID &&
+          (elevenLabs.isServerConfigured || !elevenLabs.apiKey?.trim())
+        ) {
+          state.ttsVoice = ALICE_VOICE_ID;
+          elevenLabs.modelId = TTS_PROVIDERS['elevenlabs-tts'].defaultModelId;
+        }
+
+        if (version >= 4) return state;
+
         // v0 → v1: clear hardcoded default model so user must actively select
         if (version === 0) {
           if (state.providerId === 'openai' && state.modelId === 'gpt-4o-mini') {
@@ -2488,17 +2519,6 @@ export const useSettingsStore = create<SettingsState>()(
           for (const pid of Object.keys(TTS_PROVIDERS) as BuiltInTTSProviderId[]) {
             const cfg = state.ttsProvidersConfig[pid];
             if (cfg) cfg.enabled = pid !== 'browser-native-tts';
-          }
-        }
-
-        // Update the previous ElevenLabs defaults once. Leave other voices and course bindings intact.
-        const elevenLabs = state.ttsProvidersConfig?.['elevenlabs-tts'];
-        if (version < 5 && elevenLabs && !elevenLabs.apiKey?.trim()) {
-          if (!elevenLabs.modelId || elevenLabs.modelId === 'eleven_multilingual_v2') {
-            elevenLabs.modelId = TTS_PROVIDERS['elevenlabs-tts'].defaultModelId;
-          }
-          if (state.ttsProviderId === 'elevenlabs-tts' && state.ttsVoice === 'EXAVITQu4vr4xnSDxMaL') {
-            state.ttsVoice = DEFAULT_TTS_VOICES['elevenlabs-tts'];
           }
         }
 

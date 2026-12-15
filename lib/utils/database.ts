@@ -141,6 +141,8 @@ export interface AudioFileRecord {
   format: string; // mp3, wav, etc.
   text?: string; // Corresponding text content
   voice?: string; // Voice used
+  /** Original paid clip, retained when upgrading a browser-only lesson's narration. */
+  previousNarration?: { blob: Blob; voice: string; duration?: number };
   createdAt: number;
   ossKey?: string; // Full CDN URL for this audio blob
 }

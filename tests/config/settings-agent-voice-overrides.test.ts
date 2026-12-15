@@ -30,11 +30,11 @@ vi.stubGlobal('window', { localStorage: localStorageStub });
 // in the KV scope to be picked up.
 const persistKv = new BrowserKVStore({ storage: localStorageStub as unknown as Storage });
 
-async function freshStore(persistedState?: Record<string, unknown>) {
+async function freshStore(persistedState?: Record<string, unknown>, version = 4) {
   vi.resetModules();
   storage.clear();
   if (persistedState) {
-    await persistKv.set('settings-storage', { state: persistedState, version: 4 }, 'account');
+    await persistKv.set('settings-storage', { state: persistedState, version }, 'account');
   }
   const { useSettingsStore } = await import('@/lib/store/settings');
   // persist hydrates asynchronously now that it reads through the KVStore —
@@ -161,4 +161,31 @@ describe('Qwen voice/model self-healing', () => {
     store.getState().setTTSVoice('vendor-clone-id');
     expect(store.getState().ttsProvidersConfig['qwen-tts']?.modelId).toBe('qwen3-tts-flash');
   });
+});
+
+it('moves a saved Daniel lecture to Alice once, without resetting student voices or speed', async () => {
+  const prior = {
+    ttsProviderId: 'elevenlabs-tts',
+    ttsVoice: 'onwK4e9ZLuTAKqWW03F9',
+    ttsSpeed: 1.1,
+    ttsProvidersConfig: {
+      'elevenlabs-tts': {
+        enabled: true,
+        isServerConfigured: true,
+        modelId: 'eleven_multilingual_v2',
+      },
+    },
+    agentVoiceOverrides: {
+      student: { providerId: 'elevenlabs-tts', voiceId: 'onwK4e9ZLuTAKqWW03F9' },
+    },
+  };
+  const store = await freshStore(prior, 5);
+  expect(store.getState()).toMatchObject({
+    ttsVoice: 'Xb7hH8MSUJpSbSDYk0k2',
+    ttsSpeed: 1.1,
+    agentVoiceOverrides: prior.agentVoiceOverrides,
+  });
+  expect(store.getState().ttsProvidersConfig['elevenlabs-tts'].modelId).toBe('eleven_v4');
+  const current = await freshStore(prior, 6);
+  expect(current.getState().ttsVoice).toBe(prior.ttsVoice);
 });

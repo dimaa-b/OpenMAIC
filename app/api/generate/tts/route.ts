@@ -14,7 +14,7 @@ import {
   TTSInvalidResponseError,
   TTSRateLimitError,
 } from '@/lib/audio/tts-providers';
-import { TTS_PROVIDERS } from '@/lib/audio/constants';
+import { ALICE_VOICE_ID, DANIEL_VOICE_ID, TTS_PROVIDERS } from '@/lib/audio/constants';
 import { recordGenerationUsage } from '@/lib/server/usage-storage';
 import {
   isServerConfiguredProvider,
@@ -98,6 +98,17 @@ export async function POST(req: NextRequest) {
 
     // Managed providers are admin-owned: ignore any client-sent key/baseUrl.
     const managed = isServerConfiguredProvider('tts', ttsProviderId);
+    // Tabs opened before the teacher migration still submit Daniel for slide
+    // narration. Leave previews, students and explicit new selections alone.
+    if (
+      managed &&
+      ttsProviderId === 'elevenlabs-tts' &&
+      ttsVoice === DANIEL_VOICE_ID &&
+      body.narratorResolved !== true &&
+      /^tts_(?:request_)?s\d+_/.test(audioId)
+    ) {
+      ttsVoice = ALICE_VOICE_ID;
+    }
     const clientBaseUrl = managed ? undefined : ttsBaseUrl || undefined;
     // A client-supplied BYOK base URL always runs under the strict public
     // policy; only a server-managed (or built-in default) target may inherit the
@@ -168,6 +179,8 @@ export async function POST(req: NextRequest) {
 
     return apiSuccess({
       audioId,
+      voiceId: ttsVoice,
+      modelId: resolvedModelId,
       base64,
       format,
     });

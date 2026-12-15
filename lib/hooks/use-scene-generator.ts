@@ -249,6 +249,7 @@ export async function fetchSceneActions(
 }
 
 interface TTSApiResponse {
+  voiceId?: string;
   success?: boolean;
   base64?: string;
   format?: string;
@@ -283,8 +284,7 @@ export async function generateAndStoreTTS(
   fallbackHops = 0,
 ): Promise<string | null> {
   const settings = useSettingsStore.getState();
-  // A generated roster's explicit voice binding is the course voice source of truth.
-  // Global settings remain the fallback for classrooms without a binding.
+  // Resolve the saved teacher and the active narrator together, as in discussion.
   const teacher = pickNarratorAgent(useAgentRegistry.getState().listAgents());
   const globalProviderConfig = settings.ttsProvidersConfig?.[settings.ttsProviderId];
   const boundVoice = teacher?.voiceConfig;
@@ -368,6 +368,8 @@ export async function generateAndStoreTTS(
           body: JSON.stringify({
             text,
             audioId: requestId,
+            narratorResolved:
+              settings.ttsProviderId === ttsProviderId && settings.ttsVoice === ttsVoice,
             ttsProviderId,
             ttsModelId,
             ttsVoice,
@@ -483,7 +485,7 @@ export async function generateAndStoreTTS(
     duration,
     format: data.format as string,
     text,
-    voice: ttsVoice,
+    voice: data.voiceId ?? ttsVoice,
     createdAt: Date.now(),
   });
   const serverBacked = isServerBackedMediaPersistence();
