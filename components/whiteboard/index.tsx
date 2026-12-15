@@ -10,6 +10,7 @@ import {
   getDisplayedWhiteboard,
   isWhiteboardReferenceAvailable,
 } from '@/lib/whiteboard/element-reference';
+import { useLiveBoard } from '@/components/edit/live-board';
 import { WhiteboardCanvas } from './whiteboard-canvas';
 import type { WhiteboardCanvasHandle } from './whiteboard-canvas';
 import { WhiteboardHistory } from './whiteboard-history';
@@ -55,8 +56,12 @@ export function Whiteboard({
   const runtimeProjection = useCanvasStore.use.runtimeWhiteboardProjection();
 
   // Get element count for indicator
-  const { source, whiteboard } = getDisplayedWhiteboard(stage, runtimeProjection);
-  const runtimeAuthoritative = source === 'runtime_store';
+  const saved = getDisplayedWhiteboard(stage, runtimeProjection);
+  const liveSheet = useLiveBoard((state) => state.sheet);
+  const sceneId = useStageStore.use.currentSceneId();
+  const teaching = liveSheet && sceneId === liveSheet.scene;
+  const whiteboard = teaching ? liveSheet.whiteboard : saved.whiteboard;
+  const runtimeAuthoritative = Boolean(teaching) || saved.source === 'runtime_store';
   const selectedElementId =
     whiteboardElementReference &&
     isWhiteboardReferenceAvailable(whiteboardElementReference, stage, runtimeProjection)

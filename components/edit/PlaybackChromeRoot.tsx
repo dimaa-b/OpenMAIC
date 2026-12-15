@@ -153,6 +153,8 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
     const generationComplete = useStageStore.use.generationComplete();
 
     const currentScene = getCurrentScene();
+    const [liveControls, setLiveControls] = useState<HTMLDivElement | null>(null);
+    const [teacherActive, setTeacherActive] = useState(false);
     const piChatEnabled = isPiChatEnabled();
     const coursewareReferenceEnabled = isCoursewareReferenceEnabled();
     const [elementPickActive, setElementPickActiveState] = useState(false);
@@ -1555,6 +1557,7 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
             break;
           case ' ':
           case 'Spacebar':
+            if (teacherActive) break;
             // During active QA/discussion, Roundtable owns Space for
             // buffer-level pause/resume — don't also fire engine play/pause.
             if (chatSessionType === 'qa' || chatSessionType === 'discussion') break;
@@ -1603,6 +1606,7 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
     }, [
       chatSessionType,
       chatAreaCollapsed,
+      teacherActive,
       handleNextScene,
       handlePlayPause,
       handlePreviousScene,
@@ -1691,24 +1695,7 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
             before the parent flips mode to 'edit'. */}
           {!isPresenting && !hideHeader && (
             <Header
-              liveTeacher={
-                mode === 'playback' && currentScene?.type === 'slide' && !isPendingScene ? (
-                  <LiveTeacher
-                    scene={currentScene}
-                    course={stage?.name ?? ''}
-                    actionIndex={currentPlaybackActionIndex ?? 0}
-                    blocked={
-                      chatSessionType === 'qa' ||
-                      chatSessionType === 'discussion' ||
-                      engineMode === 'live'
-                    }
-                    playing={engineMode === 'playing'}
-                    pauseLecture={() => {
-                      if (engineRef.current?.getMode() === 'playing') void handlePlayPause();
-                    }}
-                  />
-                ) : undefined
-              }
+              liveTeacher={<div className="shrink-0 empty:hidden" ref={setLiveControls} />}
               currentSceneTitle={
                 currentScene?.title ||
                 (isCourseComplete && isPendingScene ? t('stage.courseComplete') : '')
@@ -1794,8 +1781,32 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
             />
           </div>
 
+          {mode === 'playback' && currentScene?.type === 'slide' && !isPendingScene && (
+            <LiveTeacher
+              controls={liveControls}
+              onActiveChange={setTeacherActive}
+              scene={currentScene}
+              course={stage?.name ?? ''}
+              actionIndex={currentPlaybackActionIndex ?? 0}
+              blocked={
+                chatSessionType === 'qa' ||
+                chatSessionType === 'discussion' ||
+                engineMode === 'live'
+              }
+              playing={engineMode === 'playing'}
+              pauseLecture={() => {
+                if (engineRef.current?.getMode() === 'playing') void handlePlayPause();
+              }}
+              move={(step) => {
+                const target = scenes[currentSceneIndex + step];
+                if (!target || target.type !== 'slide') return false;
+                void gatedSceneSwitch(target.id);
+                return true;
+              }}
+            />
+          )}
           {/* Roundtable Area */}
-          {mode === 'playback' && (
+          {mode === 'playback' && !teacherActive && (
             <div
               className={cn(
                 'transition-opacity duration-300',
