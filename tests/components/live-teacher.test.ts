@@ -8,6 +8,22 @@ import { executeClassroomTool, releaseBoard, useLiveBoard } from '@/components/e
 import { useStageStore } from '@/lib/store/stage';
 import { useCanvasStore } from '@/lib/store/canvas';
 import type { Scene, Stage } from '@/lib/types/stage';
+async function typeQuestion(box: HTMLTextAreaElement, question: string) {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
+      box,
+      question,
+    );
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+async function pressEnter(box: HTMLTextAreaElement, options: KeyboardEventInit = {}) {
+  await act(async () => {
+    box.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...options }),
+    );
+  });
+}
 const scene = {
   id: 'one',
   title: 'Corners',
@@ -136,6 +152,7 @@ it('keeps the microphone active through interrupted speech, delegation and a con
     },
   );
   let deliver: (payload: Response) => void = () => {};
+  const messages: object[] = [];
   const received: object[] = [];
   const taught: { scene: string; lesson: string }[] = [];
   vi.stubGlobal('fetch', async (url: string, opts: RequestInit) => {
@@ -143,6 +160,7 @@ it('keeps the microphone active through interrupted speech, delegation and a con
       return new Promise<Response>((resolve) => {
         deliver = resolve;
       });
+    if (url.endsWith('/message')) messages.push(JSON.parse(String(opts.body)));
     if (url.endsWith('/teach')) taught.push(JSON.parse(String(opts.body)));
     if (url.endsWith('/result')) received.push(JSON.parse(String(opts.body)));
     return Response.json({ ticket: 'ticket', sdp: 'answer', token: 'token' });
@@ -183,6 +201,29 @@ it('keeps the microphone active through interrupted speech, delegation and a con
   expect(mount.textContent).toContain('Three vertices.');
   expect(received).toMatchObject([{ id: 'job', success: true }]);
   await show(activity);
+  await act(async () =>
+    mount.querySelector<HTMLButtonElement>('[aria-label="Mute microphone"]')!.click(),
+  );
+  const box = mount.querySelector('textarea')!;
+  await typeQuestion(box, 'How many blue tickets?');
+  await pressEnter(box);
+  expect(messages).toEqual([
+    { token: 'token', text: 'How many blue tickets?', scene: 'interactive' },
+  ]);
+  expect(track.enabled).toBe(false);
+  expect(mount.textContent).toContain('How many blue tickets?');
+  await act(async () => {
+    message({
+      type: 'turn.done',
+      turn: { id: 'typed', role: 'user', transcript: 'How many blue tickets?' },
+    });
+    message({
+      type: 'turn.done',
+      turn: { id: 'reply', role: 'assistant', transcript: 'There are three blue tickets.' },
+    });
+  });
+  expect(mount.textContent?.split('How many blue tickets?')).toHaveLength(2);
+  expect(mount.textContent).toContain('There are three blue tickets.');
   await show(quiz);
   await show(scene);
   expect(taught.map((entry) => entry.scene)).toEqual(['one', 'interactive', 'quiz', 'one']);
@@ -193,4 +234,74 @@ it('keeps the microphone active through interrupted speech, delegation and a con
   expect(track.stop).not.toHaveBeenCalled();
   await act(async () => root.unmount());
   expect(track.stop).toHaveBeenCalledTimes(1);
+});
+
+it('allows silent questions and follow-ups across pages without a microphone, and restores a failed draft', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const mic = vi.fn();
+  vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: mic } });
+  const pause = vi.fn();
+  const requests: { lesson: string; text: string; history: object[] }[] = [];
+  vi.stubGlobal('fetch', async (url: string, opts: RequestInit) => {
+    expect(url).toBe('/api/live-teacher/text');
+    requests.push(JSON.parse(String(opts.body)));
+    if (requests.length === 3) return new Response(null, { status: 502 });
+    return new Response(
+      requests.length === 1 ? 'A triangle has three corners.' : 'The tickets are red and blue.',
+    );
+  });
+  const mount = document.createElement('div');
+  document.body.append(mount);
+  const root = createRoot(mount);
+  const render = (page: Scene) =>
+    act(async () =>
+      root.render(
+        createElement(LiveTeacher, {
+          scene: page,
+          course: 'Math',
+          actionIndex: 0,
+          playing: false,
+          blocked: false,
+          pauseLecture: pause,
+          controls: null,
+          onActiveChange: vi.fn(),
+          move: () => false,
+        }),
+      ),
+    );
+  await render(scene);
+  await act(async () =>
+    mount.querySelector<HTMLButtonElement>('[aria-label="Text Live Teacher"]')!.click(),
+  );
+  const box = mount.querySelector('textarea')!;
+  expect(document.activeElement).toBe(box);
+  await typeQuestion(box, 'How many corners?');
+  await pressEnter(box, { shiftKey: true });
+  await pressEnter(box, { isComposing: true });
+  expect(requests).toHaveLength(0);
+  await pressEnter(box);
+  expect(mount.textContent).toContain('three corners');
+  expect(requests[0].lesson).toContain('Triangles');
+  await render(activity);
+  await typeQuestion(box, 'What colors do we have now?');
+  await act(async () =>
+    mount.querySelector<HTMLButtonElement>('[aria-label="Send to teacher"]')!.click(),
+  );
+  expect(requests[1].lesson).toContain('Five red and three blue');
+  expect(requests[1].history).toEqual([
+    { role: 'user', content: 'How many corners?' },
+    { role: 'assistant', content: 'A triangle has three corners.' },
+  ]);
+  expect(mount.textContent).toContain('red and blue');
+  await typeQuestion(box, 'Try another example');
+  await pressEnter(box);
+  expect(box.value).toBe('Try another example');
+  expect(mount.querySelector('[role="alert"]')).toBeTruthy();
+  expect(pause).toHaveBeenCalledTimes(1);
+  expect(mic).not.toHaveBeenCalled();
+  await act(async () =>
+    mount.querySelector<HTMLButtonElement>('[aria-label="End teacher chat"]')!.click(),
+  );
+  expect(mount.querySelector('textarea')).toBeNull();
+  await act(async () => root.unmount());
 });

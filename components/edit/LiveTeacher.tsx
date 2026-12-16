@@ -1,12 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AudioLines, LoaderCircle, Mic, MicOff, PhoneOff } from 'lucide-react';
+import { AudioLines, LoaderCircle, MessageSquare, Mic, MicOff, PhoneOff, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { executeClassroomTool, releaseBoard, type ClassroomEvent } from './live-board';
 import { toast } from 'sonner';
 import type { Scene } from '@/lib/types/stage';
 import { lessonText } from './live-scene';
+import { TeacherComposer } from './TeacherComposer';
 
 const BRIDGE = 'http://127.0.0.1:43172';
 
@@ -47,6 +48,7 @@ type Call = {
   actions: Map<string, { success: boolean; text: string }>;
   cursor: number;
   lastHeard: number;
+  typed: Map<string, string>;
   deadline?: number;
   ready?: boolean;
   slide?: string;
@@ -77,7 +79,9 @@ export function LiveTeacher({
   move,
 }: Props) {
   const call = useRef<Call | null>(null);
-  const [status, setStatus] = useState<'idle' | 'connecting' | 'live'>('idle');
+  const [status, setStatus] = useState<'idle' | 'connecting' | 'live' | 'text'>('idle');
+  const textSession = useRef<AbortController | null>(null);
+  const textSlide = useRef<string | null>(null);
   const [muted, setMuted] = useState(false);
   const current = useRef({ scene, course, actionIndex, move });
   const [lines, setLines] = useState<Line[]>([]);
@@ -113,12 +117,21 @@ export function LiveTeacher({
         if (event.type === 'turn.created') setActivity(who === 'You' ? 'Listening' : 'Speaking');
         if (event.type === 'turn.done' && who === 'Teacher')
           setActivity((a) => (a === 'Speaking' ? 'Listening' : a));
+        // A live service can echo an appended text turn. Merge it with the
+        // learner's optimistic line instead of displaying the question twice.
+        const typed = call.current?.typed;
+        const echo =
+          who === 'You' && turn.transcript && typed
+            ? [...typed].find(([, text]) => text === turn.transcript.trim())?.[0]
+            : undefined;
+        if (echo) typed?.delete(echo);
         setLines((prev) => {
-          const old = prev.find((x) => x.id === turn.id);
+          const withoutEcho = echo ? prev.filter((line) => line.id !== echo) : prev;
+          const old = withoutEcho.find((x) => x.id === turn.id);
           const line: Line = { id: turn.id, who, text: turn.transcript || old?.text || '' };
           return old
-            ? prev.map((entry) => (entry.id === line.id ? line : entry))
-            : [...prev.slice(-99), line];
+            ? withoutEcho.map((entry) => (entry.id === line.id ? line : entry))
+            : [...withoutEcho.slice(-99), line];
         });
       } else if (event.type === 'turn.delta' && typeof event.delta === 'string') {
         setLines((prev) =>
@@ -129,6 +142,14 @@ export function LiveTeacher({
     [],
   );
   const stop = useCallback(() => {
+    if (textSession.current) {
+      textSession.current.abort();
+      textSession.current = null;
+      textSlide.current = null;
+      setStatus('idle');
+      setExpanded(false);
+      return;
+    }
     const c = call.current;
     if (!c) return;
     call.current = null;
@@ -175,7 +196,7 @@ export function LiveTeacher({
       c.idleTimer = window.setTimeout(() => {
         if (call.current === c && !c.lastHeard) {
           setActivity('Listening');
-          add('Ask your question aloud or select Draw it to start with a diagram.');
+          add('Type or say your question, or select Draw it for a diagram.');
         }
       }, 9000);
       c.slide = scene.id;
@@ -205,7 +226,11 @@ export function LiveTeacher({
     current.current = { scene, course, actionIndex, move };
     if (blocked) stop();
     else if (call.current) teach(call.current);
-  }, [scene, course, actionIndex, move, blocked, stop, teach]);
+    else if (textSession.current && textSlide.current !== scene.id) {
+      textSlide.current = scene.id;
+      add(scene.title || 'Current page');
+    }
+  }, [scene, course, actionIndex, move, blocked, stop, teach, add]);
   useEffect(() => {
     window.addEventListener('pagehide', stop);
     return () => {
@@ -304,8 +329,103 @@ export function LiveTeacher({
     }
   }
 
+  function startText() {
+    if (call.current || textSession.current || blocked) return;
+    pauseLecture();
+    follow.current = true;
+    textSession.current = new AbortController();
+    textSlide.current = scene.id;
+    setLines([]);
+    setActivity('Live Teacher');
+    setStatus('text');
+  }
+
+  async function sendMessage(text: string) {
+    const c = call.current;
+    const session = textSession.current;
+    const page = current.current;
+    const id = crypto.randomUUID();
+    const line: Line = { id, who: 'You', text };
+    follow.current = true;
+    if (c?.ready && c.token) {
+      c.typed.set(id, text);
+      if (c.typed.size > 10) c.typed.delete([...c.typed.keys()][0]);
+      setLines((prev) => [...prev.slice(-99), line]);
+      window.clearTimeout(c.idleTimer);
+      setActivity('Working on your question');
+      try {
+        await request(
+          BRIDGE + '/message',
+          { token: c.token, scene: page.scene.id, text },
+          AbortSignal.any([c.controller.signal, AbortSignal.timeout(18000)]),
+        );
+      } catch (error) {
+        if (call.current !== c) return;
+        c.typed.delete(id);
+        setLines((prev) => prev.filter((entry) => entry.id !== id));
+        if (error instanceof Error && error.name === 'CallEnded') return fail(c, error);
+        setActivity('Listening');
+        throw new Error('Could not send to the live call. Try again or use Text.');
+      }
+      return;
+    }
+    if (!session) throw new Error('Start Live Teacher to send a message.');
+    const answerId = crypto.randomUUID();
+    const history = lines
+      .filter((entry) => entry.who !== 'Classroom' && entry.text.trim())
+      .slice(-12)
+      .map((entry) => ({
+        role: entry.who === 'You' ? 'user' : 'assistant',
+        content: entry.text.slice(0, 3000),
+      }));
+    setActivity('Thinking…');
+    setLines((prev) => [...prev.slice(-98), line, { id: answerId, who: 'Teacher', text: '' }]);
+    let answer = '';
+    try {
+      const response = await fetch('/api/live-teacher/text', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          text,
+          history,
+          lesson: lessonText(page.scene, page.course, page.actionIndex),
+        }),
+        signal: AbortSignal.any([session.signal, AbortSignal.timeout(90000)]),
+        redirect: 'error',
+        cache: 'no-store',
+      });
+      if (response.status === 401)
+        throw new Error('Sign in to the classroom again to send messages.');
+      if (!response.ok || !response.body) throw new Error();
+      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+      while (true) {
+        const { done, value } = await reader.read();
+        if (session.signal.aborted) return;
+        if (done) break;
+        if (!answer) setActivity('Replying…');
+        answer += value;
+        const next = answer;
+        setLines((prev) =>
+          prev.map((entry) => (entry.id === answerId ? { ...entry, text: next } : entry)),
+        );
+      }
+      if (!answer.trim()) throw new Error();
+    } catch (error) {
+      if (session.signal.aborted) return;
+      if (!answer.trim())
+        setLines((prev) => prev.filter((entry) => entry.id !== id && entry.id !== answerId));
+      throw new Error(
+        error instanceof Error && error.message.startsWith('Sign in')
+          ? error.message
+          : 'The teacher could not finish replying. Try again.',
+      );
+    } finally {
+      if (!session.signal.aborted) setActivity('Live Teacher');
+    }
+  }
+
   async function start() {
-    if (call.current || blocked) return;
+    if (call.current || textSession.current || blocked) return;
     if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) {
       toast.error('Use a browser with a microphone and WebRTC.');
       return;
@@ -321,6 +441,7 @@ export function LiveTeacher({
       actions: new Map(),
       cursor: 0,
       lastHeard: 0,
+      typed: new Map(),
     };
     setLines([]);
     follow.current = true;
@@ -418,20 +539,48 @@ export function LiveTeacher({
     'shrink-0 inline-flex items-center justify-center gap-1.5 rounded-full h-9 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2';
   const buttons =
     status === 'idle' ? (
+      <div className="flex items-center gap-1.5" role="group" aria-label="Live Teacher">
+        <button
+          type="button"
+          className={`${button} bg-slate-900 text-white hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 px-3 disabled:opacity-40`}
+          onClick={() => void start()}
+          disabled={blocked}
+          aria-label="Start Live Teacher"
+          title={
+            blocked
+              ? 'Finish the current discussion first'
+              : 'Talk with ChatGPT about this slide. Interrupt at any time.'
+          }
+        >
+          <AudioLines size={16} />
+          <span className="hidden sm:inline">Live Teacher</span>
+        </button>
+        <button
+          type="button"
+          className={`${button} px-3 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950 dark:text-indigo-200 disabled:opacity-40`}
+          onClick={startText}
+          disabled={blocked}
+          title={
+            blocked
+              ? 'Finish the current discussion first'
+              : 'Message Live Teacher without a microphone'
+          }
+          aria-label="Text Live Teacher"
+        >
+          <MessageSquare size={15} />
+          <span className="hidden sm:inline">Text</span>
+        </button>
+      </div>
+    ) : status === 'text' ? (
       <button
         type="button"
-        className={`${button} bg-slate-900 text-white hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 px-3 disabled:opacity-40`}
-        onClick={() => void start()}
-        disabled={blocked}
-        aria-label="Start Live Teacher"
-        title={
-          blocked
-            ? 'Finish the current discussion first'
-            : 'Talk with ChatGPT about this slide. Interrupt at any time.'
-        }
+        className={`${button} px-3 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950 dark:text-indigo-200`}
+        onClick={stop}
+        aria-label="End teacher chat"
+        title="End teacher chat"
       >
-        <AudioLines size={16} />
-        <span className="hidden sm:inline">Live Teacher</span>
+        <X size={16} />
+        <span className="hidden sm:inline">End chat</span>
       </button>
     ) : (
       <div className="shrink-0 flex items-center gap-1.5" role="group" aria-label="Live Teacher">
@@ -479,14 +628,18 @@ export function LiveTeacher({
       {status !== 'idle' && (
         <section
           aria-label="Live lesson"
-          className={`shrink-0 flex flex-col border-t border-slate-200 dark:border-slate-700 bg-white text-slate-800 dark:bg-gray-900 dark:text-white px-4 pb-2 ${expanded ? 'h-[43%]' : 'h-[min(192px,32vh)]'}`}
+          className={`shrink-0 flex flex-col border-t border-slate-200 dark:border-slate-700 bg-white text-slate-800 dark:bg-gray-900 dark:text-white px-3 sm:px-4 pb-2 ${expanded ? 'h-[58%]' : 'h-[clamp(160px,35vh,280px)]'}`}
         >
           <div className="flex gap-2 items-center py-2 overflow-x-auto">
-            <AudioLines size={16} className="shrink-0 text-emerald-600" />
+            {status === 'text' ? (
+              <MessageSquare size={16} className="shrink-0 text-indigo-600" />
+            ) : (
+              <AudioLines size={16} className="shrink-0 text-emerald-600" />
+            )}
             <span role="status" className="mr-auto min-w-20 truncate text-xs font-semibold">
               {status === 'connecting' ? 'Connecting…' : activity}
             </span>
-            {status === 'live' && (
+            {(status === 'live' || status === 'text') && (
               <>
                 <button
                   className={mini}
@@ -508,12 +661,16 @@ export function LiveTeacher({
                 >
                   →
                 </button>
-                <button className={mini} onClick={() => void ask('board')}>
-                  Draw it
-                </button>
-                <button className={mini} onClick={() => void ask('steps')}>
-                  Show steps
-                </button>
+                {status === 'live' && (
+                  <>
+                    <button className={mini} onClick={() => void ask('board')}>
+                      Draw it
+                    </button>
+                    <button className={mini} onClick={() => void ask('steps')}>
+                      Show steps
+                    </button>
+                  </>
+                )}
                 <button
                   className={mini}
                   onClick={() => setExpanded(!expanded)}
@@ -533,7 +690,7 @@ export function LiveTeacher({
               const div = e.currentTarget;
               follow.current = div.scrollHeight - div.scrollTop - div.clientHeight < 48;
             }}
-            className="flex-1 overflow-y-auto space-y-2 pb-2 text-sm leading-relaxed select-text"
+            className="flex-1 min-h-0 overflow-y-auto space-y-2 pb-2 text-sm leading-relaxed select-text"
           >
             {lines.map((line) => (
               <div key={line.id} className="flex items-baseline gap-3">
@@ -542,8 +699,8 @@ export function LiveTeacher({
                 >
                   {line.who}
                 </span>
-                <div className="break-words min-w-0">
-                  {line.text}
+                <div className="whitespace-pre-wrap [overflow-wrap:anywhere] min-w-0">
+                  {line.text || (line.who === 'Teacher' ? '…' : '')}
                   {!!line.steps?.length && (
                     <ol className="list-decimal pl-5">
                       {line.steps.map((step, i) => (
@@ -556,10 +713,17 @@ export function LiveTeacher({
             ))}
             {!lines.length && (
               <p className="text-xs text-slate-500">
-                Allow microphone access to start your lesson.
+                {status === 'text'
+                  ? 'Ask a question about this page. Your teacher will reply here.'
+                  : status === 'connecting'
+                    ? 'Allow microphone access to start your lesson.'
+                    : 'Ask a question by typing or speaking.'}
               </p>
             )}
           </div>
+          {(status === 'live' || status === 'text') && (
+            <TeacherComposer onSend={sendMessage} autoFocus={status === 'text'} />
+          )}
         </section>
       )}
     </>

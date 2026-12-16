@@ -236,6 +236,12 @@ function startSession(sdp) {
         effort: 'low',
       });
     },
+    async message(text, sceneId) {
+      if (!threadId || !connected || closed || !slide || sceneId !== slide)
+        throw Error('Slide not ready');
+      // Same live thread as audio input. Keep the current slide and active board intact.
+      await rpc('thread/realtime/appendText', { threadId, role: 'user', text });
+    },
     async teach(lesson, sceneId) {
       if (sceneId && sceneId === slide) return;
       material = lesson;
@@ -405,6 +411,23 @@ const server = createServer({ requestTimeout: 10000, headersTimeout: 8000 }, asy
       return reply(400);
     call.finish(body.id, body.success, body.text.slice(0, 3500));
     return reply(200);
+  }
+  if (req.url === '/message') {
+    if (
+      typeof body.text !== 'string' ||
+      !body.text.trim() ||
+      body.text.length > 2000 ||
+      typeof body.scene !== 'string' ||
+      !body.scene ||
+      body.scene.length > 512
+    )
+      return reply(400);
+    try {
+      await call.message(body.text.trim(), body.scene);
+      return reply(200, { accepted: true });
+    } catch {
+      return reply(502);
+    }
   }
   if (req.url === '/ask') {
     const question =
