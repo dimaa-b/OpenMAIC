@@ -1,7 +1,7 @@
 import { expect, it, vi, afterEach } from 'vitest';
 import { spokenChunks } from '@/lib/audio/kokoro-text';
 import { resolveNarratorVoiceBinding } from '@/lib/audio/voice-resolver';
-import { requestSpeech } from '@/lib/audio/kokoro-client';
+import { requestSpeech, synthesizeLocal } from '@/lib/audio/kokoro-client';
 import { isTTSProviderEnabled } from '@/lib/audio/provider-enablement';
 import { validateProvider } from '@/lib/store/settings-validation';
 
@@ -33,39 +33,59 @@ it('reads math symbols and preserves the end of a long narration', () => {
   expect(chunks.join(' ')).toContain('For mu, use X bar plus or minus 2. What about 95 percent?');
   expect(chunks.at(-1)).toContain('the final answer.');
 });
-it('keeps preview speech on the device, recovers from GPU failure and returns an audio payload', async () => {
-  const fetch = vi.fn();
-  vi.stubGlobal('fetch', fetch);
-  const modes: boolean[] = [];
-  vi.stubGlobal(
-    'Worker',
-    class {
-      terminate() {}
-      onmessage!: (e: { data: object }) => void;
-      postMessage({ id, cpu }: { id: number; cpu: boolean }) {
-        modes.push(cpu);
-        this.onmessage({
-          data: cpu
-            ? { id, wav: new ArrayBuffer(144), backend: 'wasm' }
-            : { id, error: 'device lost', backend: 'webgpu' },
-        });
-      }
-    },
-  );
-  const result = await requestSpeech({
-    body: JSON.stringify({
+it('waits for the visible tab, passes WAV buffers directly and unloads after 12 seconds', async () => {
+  vi.useFakeTimers();
+  try {
+    const page = Object.assign(new EventTarget(), { hidden: true });
+    vi.stubGlobal('document', page);
+    const fetch = vi.fn();
+    const terminate = vi.fn();
+    const create = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    vi.stubGlobal(
+      'Worker',
+      class {
+        constructor() {
+          create();
+        }
+        terminate = terminate;
+        onmessage!: (e: { data: object }) => void;
+        postMessage({ id }: { id: number }) {
+          this.onmessage({ data: { id, wav: new ArrayBuffer(144) } });
+        }
+      },
+    );
+    const controller = new AbortController();
+    const cancelled = synthesizeLocal('Cancel me', 'af_heart', 1, controller.signal);
+    await vi.advanceTimersByTimeAsync(1);
+    controller.abort();
+    await expect(cancelled).rejects.toMatchObject({ name: 'AbortError' });
+    const clip = synthesizeLocal('Ready', 'af_heart', 1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(create).not.toHaveBeenCalled();
+    page.hidden = false;
+    page.dispatchEvent(new Event('visibilitychange'));
+    expect((await clip).wav.byteLength).toBe(144);
+    const preview = await requestSpeech({
+      body: JSON.stringify({
+        audioId: 'preview',
+        text: 'Test question',
+        ttsVoice: 'bf_emma',
+        ttsProviderId: 'kokoro-tts',
+      }),
+    });
+    expect(await preview.json()).toMatchObject({
+      voiceId: 'bf_emma',
+      format: 'wav',
       audioId: 'preview',
-      text: 'Test question',
-      ttsVoice: 'bf_emma',
-      ttsProviderId: 'kokoro-tts',
-    }),
-  });
-  expect(await result.json()).toMatchObject({
-    voiceId: 'bf_emma',
-    format: 'wav',
-    audioId: 'preview',
-    success: true,
-  });
-  expect(modes).toEqual([false, true]);
-  expect(fetch).not.toHaveBeenCalled();
+      success: true,
+      base64: expect.any(String),
+    });
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(fetch).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(12000);
+    expect(terminate).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
 });

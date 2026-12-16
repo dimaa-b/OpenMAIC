@@ -251,6 +251,7 @@ export async function fetchSceneActions(
 }
 
 interface TTSApiResponse {
+  wav?: ArrayBuffer;
   voiceId?: string;
   success?: boolean;
   base64?: string;
@@ -464,7 +465,7 @@ export async function generateAndStoreTTS(
     }
     throw error;
   }
-  if (!data.success || !data.base64 || !data.format) {
+  if (!data.success || (!data.wav && !data.base64) || !data.format) {
     const err = new Error(
       data.details || data.error || 'TTS request failed: invalid response payload',
     );
@@ -472,10 +473,15 @@ export async function generateAndStoreTTS(
     throw err;
   }
 
-  const binary = atob(data.base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
+  // Kokoro transfers its WAV buffer directly. Avoid encoding and decoding several
+  // megabytes of base64 on the same browser thread that draws the lesson.
+  let bytes: Uint8Array<ArrayBuffer>;
+  if (data.wav) {
+    bytes = new Uint8Array(data.wav);
+  } else {
+    const binary = atob(data.base64 ?? '');
+    bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
   }
   const blob = new Blob([bytes], { type: `audio/${data.format}` });
   // Measure duration once at store time so video export (#854) can map this
@@ -710,7 +716,7 @@ export async function generateTTSForScene(
     Math.floor(useSettingsStore.getState().parallelSceneConcurrency ?? 0),
   );
   try {
-    if (ttsConcurrency > 1 && speechActions.length > 1) {
+    if (providerId !== 'kokoro-tts' && ttsConcurrency > 1 && speechActions.length > 1) {
       const settled = await Promise.allSettled(
         lazyBoundedMap(speechActions, ttsConcurrency, generateOne),
       );

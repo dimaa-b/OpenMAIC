@@ -8,7 +8,7 @@ env.remotePathTemplate = '{model}/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f22
 env.backends.onnx.wasm.wasmPaths = new URL('./', self.location.href).href;
 env.backends.onnx.wasm.numThreads = 1;
 let speech;
-let backend;
+const backend = 'wasm';
 
 function progress(event) {
   if (event.status !== 'progress' || !event.file?.endsWith('.onnx')) return;
@@ -50,14 +50,12 @@ function toWav(parts) {
 }
 
 self.onmessage = async ({ data }) => {
-  const { id, text, voice, speed, cpu } = data;
+  const { id, text, voice, speed } = data;
   try {
     if (!speech) {
-      const gpu = !cpu && (await self.navigator.gpu?.requestAdapter().catch(() => null));
-      backend = gpu ? 'webgpu' : 'wasm';
       self.postMessage({ progress: 0, backend });
       speech = await KokoroTTS.from_pretrained(model, {
-        dtype: gpu ? 'fp32' : 'q8',
+        dtype: 'q8',
         device: backend,
         progress_callback: progress,
       });
@@ -65,6 +63,8 @@ self.onmessage = async ({ data }) => {
     }
     const parts = [];
     for (const chunk of spokenChunks(text)) {
+      // Give other applications CPU time between the short inference runs.
+      if (parts.length) await new Promise((resolve) => setTimeout(resolve, 350));
       const output = await speech.generate(chunk, { voice, speed });
       const samples = output.audio;
       if (

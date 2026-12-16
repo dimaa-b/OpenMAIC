@@ -5,7 +5,6 @@ const provider = TTS_PROVIDERS['kokoro-tts'];
 const progressId = 'local-kokoro';
 let worker: Worker | undefined;
 let idle: ReturnType<typeof setTimeout> | undefined;
-let cpuOnly = false;
 let queue = Promise.resolve();
 let counter = 0;
 
@@ -13,6 +12,30 @@ function release() {
   worker?.terminate();
   worker = undefined;
   clearTimeout(idle);
+}
+
+// Finish a line already being spoken, but never start another in a hidden tab.
+function waitForVisibleTab(signal?: AbortSignal) {
+  if (typeof document === 'undefined' || !document.hidden) return;
+  release();
+  return new Promise<void>((resolve, reject) => {
+    function cleanup() {
+      document.removeEventListener('visibilitychange', resume);
+      signal?.removeEventListener('abort', cancel);
+    }
+    function resume() {
+      if (!document.hidden) {
+        cleanup();
+        resolve();
+      }
+    }
+    function cancel() {
+      cleanup();
+      reject(new DOMException('Speech cancelled', 'AbortError'));
+    }
+    signal?.addEventListener('abort', cancel, { once: true });
+    document.addEventListener('visibilitychange', resume);
+  });
 }
 
 function generate(
@@ -25,7 +48,10 @@ function generate(
   clearTimeout(idle);
   const id = ++counter;
   if (!worker) {
-    worker = new Worker('/vendor/kokoro-v1/speech.js', { type: 'module', name: 'Kokoro' });
+    worker = new Worker('/vendor/kokoro-v1/speech.js?mode=light', {
+      type: 'module',
+      name: 'Kokoro',
+    });
     toast.loading('Loading Kokoro on this device…', { id: progressId });
   }
   const engine = worker;
@@ -56,7 +82,6 @@ function generate(
     engine.onerror = fail;
     engine.onmessage = ({ data }) => {
       resetTimer();
-      if (data.backend === 'wasm') cpuOnly = true;
       if (data.progress !== undefined) {
         const pct = Number.isFinite(data.progress) ? ` ${data.progress}%` : '';
         toast.loading(`Loading Kokoro on this device…${pct}`, { id: progressId });
@@ -72,10 +97,11 @@ function generate(
         return;
       }
       cleanup();
-      idle = setTimeout(release, 300000);
+      if (typeof document !== 'undefined' && document.hidden) release();
+      else idle = setTimeout(release, 12000);
       resolve(data.wav);
     };
-    engine.postMessage({ id, text, voice, speed, cpu: cpuOnly });
+    engine.postMessage({ id, text, voice, speed });
   });
 }
 
@@ -100,22 +126,15 @@ export function synthesizeLocal(
   const speed = Math.max(0.7, Math.min(1.3, rate || 1));
   const task = queue.then(async () => {
     signal?.throwIfAborted();
-    let wav: ArrayBuffer;
-    try {
-      wav = await generate(text, voiceId, speed, signal);
-    } catch (error) {
-      if (signal?.aborted || cpuOnly) throw error;
-      // Some browsers expose WebGPU without supporting all of Kokoro's operators.
-      cpuOnly = true;
-      wav = await generate(text, voiceId, speed, signal);
-    }
+    await waitForVisibleTab(signal);
+    const wav = await generate(text, voiceId, speed, signal);
     signal?.throwIfAborted();
     return {
       success: true,
       format: 'wav',
       voiceId,
       modelId: 'kokoro-v1',
-      base64: encode(new Uint8Array(wav)),
+      wav,
     };
   });
   queue = task.then(
@@ -135,5 +154,6 @@ export async function requestSpeech(init: RequestInit): Promise<Response> {
     body.ttsSpeed,
     init.signal ?? undefined,
   );
-  return Response.json({ ...result, audioId: body.audioId });
+  const { wav, ...metadata } = result;
+  return Response.json({ ...metadata, audioId: body.audioId, base64: encode(new Uint8Array(wav)) });
 }

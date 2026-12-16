@@ -254,7 +254,8 @@ export function TTSSettings({ selectedProviderId }: TTSSettingsProps) {
       {selectedProviderId === 'kokoro-tts' && (
         <div className="rounded-lg border p-3 text-sm text-muted-foreground">
           English speech runs in this browser. Keep the tab open while generating. The first use
-          downloads and caches the model (up to 326 MB).
+          downloads and caches a 92 MB model. Narration uses one CPU thread and pauses between lines
+          when you leave the tab.
         </div>
       )}
 

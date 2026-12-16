@@ -51,12 +51,13 @@ export function spokenChunks(input: string): string[] {
   // very long numbers, and reassemble all parts into one timeline clip.
   const chunks: string[] = [];
   let rest = text;
-  while (rest.length > 225) {
-    const sample = rest.slice(0, 225);
+  const maxLength = 140;
+  while (rest.length > maxLength) {
+    const sample = rest.slice(0, maxLength);
     const cut =
       [/[.!?]\s/g, /[,;:]\s/g, /\s/g]
         .map((re) => [...sample.matchAll(re)].at(-1)?.index ?? -1)
-        .find((i) => i >= 80) ?? 224;
+        .find((i) => i >= 50) ?? maxLength - 1;
     chunks.push(rest.slice(0, cut + 1).trim());
     rest = rest.slice(cut + 1).trim();
   }
