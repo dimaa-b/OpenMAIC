@@ -67,6 +67,8 @@ export async function POST(req: NextRequest) {
     }
 
     // Reject browser-native TTS — must be handled client-side
+    if (ttsProviderId === 'kokoro-tts')
+      return apiError('INVALID_REQUEST', 400, 'Kokoro runs on this device. Refresh the classroom.');
     if (ttsProviderId === 'browser-native-tts') {
       return apiError('INVALID_REQUEST', 400, 'browser-native-tts must be handled client-side');
     }

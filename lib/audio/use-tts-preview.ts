@@ -1,5 +1,7 @@
 'use client';
 
+import { requestSpeech } from '@/lib/audio/kokoro-client';
+
 import { useState, useRef, useCallback, useEffect } from 'react';
 import {
   ensureVoicesLoaded,
@@ -105,7 +107,7 @@ export function useTTSPreview() {
         if (options.baseUrl?.trim()) body.ttsBaseUrl = options.baseUrl;
         if (options.providerOptions) body.ttsProviderOptions = options.providerOptions;
 
-        const res = await fetch('/api/generate/tts', {
+        const res = await requestSpeech({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),

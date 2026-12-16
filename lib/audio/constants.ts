@@ -992,6 +992,26 @@ export const TTS_PROVIDERS: Record<BuiltInTTSProviderId, TTSProviderConfig> = {
     speedRange: { min: 0.1, max: 10.0, default: 1.0 },
   },
 
+  'kokoro-tts': {
+    id: 'kokoro-tts',
+    name: 'Kokoro · On device',
+    requiresApiKey: false,
+    icon: '/logos/browser.svg',
+    models: [{ id: 'kokoro-v1', name: 'Kokoro 82M' }],
+    defaultModelId: 'kokoro-v1',
+    voices: [
+      { id: 'af_heart', name: 'Heart', language: 'en-US', gender: 'female' },
+      { id: 'bf_emma', name: 'Emma', language: 'en-GB', gender: 'female' },
+      { id: 'af_bella', name: 'Bella', language: 'en-US', gender: 'female' },
+      { id: 'af_nicole', name: 'Nicole', language: 'en-US', gender: 'female' },
+      { id: 'af_sky', name: 'Sky', language: 'en-US', gender: 'female' },
+      { id: 'bf_isabella', name: 'Isabella', language: 'en-GB', gender: 'female' },
+      { id: 'am_michael', name: 'Michael', language: 'en-US', gender: 'male' },
+      { id: 'bm_george', name: 'George', language: 'en-GB', gender: 'male' },
+    ],
+    supportedFormats: ['wav'],
+    speedRange: { min: 0.7, max: 1.3, default: 1 },
+  },
   'lemonade-tts': {
     id: 'lemonade-tts',
     name: 'Lemonade TTS',
@@ -1346,6 +1366,7 @@ export const DEFAULT_TTS_VOICES: Record<BuiltInTTSProviderId, string> = {
   'doubao-tts': 'zh_female_vv_uranus_bigtts',
   'elevenlabs-tts': ALICE_VOICE_ID,
   'minimax-tts': 'female-yujie',
+  'kokoro-tts': 'af_heart',
   'lemonade-tts': 'af_heart',
   'browser-native-tts': 'default',
 };
@@ -1359,6 +1380,7 @@ export const DEFAULT_TTS_MODELS: Record<BuiltInTTSProviderId, string> = {
   'doubao-tts': '',
   'elevenlabs-tts': 'eleven_v4',
   'minimax-tts': 'speech-2.8-hd',
+  'kokoro-tts': 'kokoro-v1',
   'lemonade-tts': 'kokoro-v1',
   'browser-native-tts': '',
 };

@@ -57,7 +57,8 @@ import { isTTSProviderEnabled } from '@/lib/audio/provider-enablement';
 const log = createLogger('Settings');
 
 /** Persisted-blob version for zustand's `persist` `migrate` ladder. */
-const SETTINGS_PERSIST_VERSION = 6;
+const SETTINGS_PERSIST_VERSION = 7;
+const useLocalNarration = process.env.NEXT_PUBLIC_KOKORO_TTS === 'true';
 
 /**
  * Bound after the store exists; see `onWriteRefused` for why it is not inlined.
@@ -273,6 +274,7 @@ export interface SettingsState {
       customName?: string;
       customDefaultBaseUrl?: string;
       customVoices?: Array<{ id: string; name: string }>;
+      onDevice?: boolean;
       isBuiltIn?: boolean;
       requiresApiKey?: boolean;
     }
@@ -662,8 +664,8 @@ function shouldTurnOn(currentlyEnabled: boolean, usable: boolean): boolean {
 
 // Initialize default audio config
 const getDefaultAudioConfig = () => ({
-  ttsProviderId: 'browser-native-tts' as TTSProviderId,
-  ttsVoice: 'default',
+  ttsProviderId: (useLocalNarration ? 'kokoro-tts' : 'browser-native-tts') as TTSProviderId,
+  ttsVoice: useLocalNarration ? 'af_heart' : 'default',
   ttsSpeed: 1.0,
   asrProviderId: 'browser-native' as ASRProviderId,
   asrLanguage: 'zh-CN',
@@ -686,6 +688,13 @@ const getDefaultAudioConfig = () => ({
     'doubao-tts': { apiKey: '', baseUrl: '', enabled: true },
     'elevenlabs-tts': { apiKey: '', baseUrl: '', enabled: true },
     'minimax-tts': { apiKey: '', baseUrl: '', modelId: 'speech-2.8-hd', enabled: true },
+    'kokoro-tts': {
+      apiKey: '',
+      baseUrl: '',
+      modelId: 'kokoro-v1',
+      onDevice: true,
+      enabled: useLocalNarration,
+    },
     'lemonade-tts': {
       apiKey: '',
       baseUrl: '',
@@ -897,6 +906,7 @@ function ensureBuiltInAudioProviders(state: Partial<SettingsState>): void {
         state.ttsProvidersConfig[providerId] = defaultAudioConfig.ttsProvidersConfig[providerId];
       }
     }
+    state.ttsProvidersConfig['kokoro-tts'].onDevice = true;
     const voxcpmConfig = state.ttsProvidersConfig['voxcpm-tts'];
     if (voxcpmConfig) {
       if (!voxcpmConfig.modelId || voxcpmConfig.modelId === VOXCPM_MODEL_ID) {
@@ -1133,10 +1143,8 @@ export const useSettingsStore = create<SettingsState>()(
         videoGenerationEnabled: false,
         reviewOutlineEnabled: false,
 
-        // TTS is OFF by default; auto-enabled on first server-sync when a TTS
-        // provider is configured (mirrors image/video). Fresh installs with no
-        // provider stay off and show an "enable browser-native" CTA (#665).
-        ttsEnabled: false,
+        // Opted-in deployments can narrate before the first provider sync.
+        ttsEnabled: useLocalNarration,
         asrEnabled: true,
 
         // Off until the server reports a concurrency via fetchServerProviders.
@@ -2116,6 +2124,7 @@ export const useSettingsStore = create<SettingsState>()(
                   .map(([id]) => id) as TTSProviderId[];
                 if (
                   serverTtsIds.length > 0 &&
+                  state.ttsProviderId !== 'kokoro-tts' &&
                   !newTTSConfig[state.ttsProviderId]?.isServerConfigured
                 ) {
                   autoTtsProvider = serverTtsIds[0];
@@ -2317,6 +2326,20 @@ export const useSettingsStore = create<SettingsState>()(
           elevenLabs.modelId = TTS_PROVIDERS['elevenlabs-tts'].defaultModelId;
         }
 
+        if (
+          version < 7 &&
+          useLocalNarration &&
+          (state.ttsProviderId === 'elevenlabs-tts' ||
+            state.ttsProviderId === 'browser-native-tts' ||
+            !state.ttsProviderId)
+        ) {
+          state.ttsProviderId = 'kokoro-tts';
+          state.ttsVoice = DEFAULT_TTS_VOICES['kokoro-tts'];
+          state.ttsEnabled = true;
+          if (state.ttsProvidersConfig)
+            state.ttsProvidersConfig['kokoro-tts'] =
+              getDefaultAudioConfig().ttsProvidersConfig['kokoro-tts'];
+        }
         if (version >= 4) return state;
 
         // v0 → v1: clear hardcoded default model so user must actively select

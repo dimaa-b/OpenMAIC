@@ -68,6 +68,7 @@ export function isTTSProviderConfigured(
   // Browser-native runs in-browser; it never needs a credential path.
   if (providerId === BROWSER_NATIVE_TTS_PROVIDER_ID) return true;
   if (!config) return false;
+  if (providerId === 'kokoro-tts') return true;
   if (config.isServerConfigured) return true;
 
   if (isCustomTTSProvider(providerId)) {

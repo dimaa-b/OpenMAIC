@@ -1,5 +1,7 @@
 'use client';
 
+import { requestSpeech } from '@/lib/audio/kokoro-client';
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSettingsStore } from '@/lib/store/settings';
 import { useBrowserTTS } from '@/lib/hooks/use-browser-tts';
@@ -242,7 +244,7 @@ export function useDiscussionTTS({ enabled, agents, onAudioStateChange }: Discus
         language: locale,
       });
       controller.signal.throwIfAborted();
-      const res = await fetch('/api/generate/tts', {
+      const res = await requestSpeech({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

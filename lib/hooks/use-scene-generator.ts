@@ -1,5 +1,7 @@
 'use client';
 
+import { synthesizeLocal } from '@/lib/audio/kokoro-client';
+
 import { useCallback, useRef } from 'react';
 import { useStageStore } from '@/lib/store/stage';
 import { isSceneEditLocked } from '@/lib/edit/regen-lock';
@@ -360,43 +362,46 @@ export async function generateAndStoreTTS(
   });
   let data: TTSApiResponse;
   try {
-    data = await withGenerationRetry(
-      async () => {
-        const response = await fetch('/api/generate/tts', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            text,
-            audioId: requestId,
-            narratorResolved:
-              settings.ttsProviderId === ttsProviderId && settings.ttsVoice === ttsVoice,
-            ttsProviderId,
-            ttsModelId,
-            ttsVoice,
-            ttsSpeed: settings.ttsSpeed,
-            ttsApiKey: ttsProviderConfig?.apiKey || undefined,
-            // Managed providers resolve their base URL server-side; only send the
-            // client's own base URL (custom providers).
-            ttsBaseUrl:
-              ttsProviderConfig?.baseUrl || ttsProviderConfig?.customDefaultBaseUrl || undefined,
-            ttsProviderOptions: providerOptions,
-          }),
-          signal,
-        });
+    if (ttsProviderId === 'kokoro-tts') {
+      data = await synthesizeLocal(text, ttsVoice, settings.ttsSpeed, signal);
+    } else
+      data = await withGenerationRetry(
+        async () => {
+          const response = await fetch('/api/generate/tts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              text,
+              audioId: requestId,
+              narratorResolved:
+                settings.ttsProviderId === ttsProviderId && settings.ttsVoice === ttsVoice,
+              ttsProviderId,
+              ttsModelId,
+              ttsVoice,
+              ttsSpeed: settings.ttsSpeed,
+              ttsApiKey: ttsProviderConfig?.apiKey || undefined,
+              // Managed providers resolve their base URL server-side; only send the
+              // client's own base URL (custom providers).
+              ttsBaseUrl:
+                ttsProviderConfig?.baseUrl || ttsProviderConfig?.customDefaultBaseUrl || undefined,
+              ttsProviderOptions: providerOptions,
+            }),
+            signal,
+          });
 
-        const data = (await readJsonResponse(response)) as TTSApiResponse;
-        if (!response.ok) {
-          throw createHttpError(response, data, 'TTS request failed');
-        }
-        return data;
-      },
-      {
-        label: `tts "${requestId}"`,
-        shouldRetryResult: (result) => !result.success || !result.base64 || !result.format,
-        ...retryOptions,
-        signal,
-      },
-    );
+          const data = (await readJsonResponse(response)) as TTSApiResponse;
+          if (!response.ok) {
+            throw createHttpError(response, data, 'TTS request failed');
+          }
+          return data;
+        },
+        {
+          label: `tts "${requestId}"`,
+          shouldRetryResult: (result) => !result.success || !result.base64 || !result.format,
+          ...retryOptions,
+          signal,
+        },
+      );
   } catch (error) {
     const errorCode =
       error && typeof error === 'object' && 'errorCode' in error
@@ -714,19 +719,34 @@ export async function generateTTSForScene(
       );
       if (rejected) throw rejected.reason;
     } else {
-      for (const action of speechActions) {
+      for (const [i, action] of speechActions.entries()) {
+        if (providerId === 'kokoro-tts') {
+          toast.loading(`Kokoro · Page ${sceneOrder} · Line ${i + 1} of ${speechActions.length}`, {
+            id: 'kokoro-slide',
+          });
+        }
         await generateOne(action);
+        if (failedCount && providerId === 'kokoro-tts') break;
       }
     }
   } catch (error) {
     await rollBackFreshNarration();
     throw error;
+  } finally {
+    if (providerId === 'kokoro-tts') toast.dismiss('kokoro-slide');
   }
 
   if (failedCount > 0) {
+    if (providerId === 'kokoro-tts')
+      toast.error('Local narration stopped. Retry this page to continue.');
     await rollBackFreshNarration();
   }
 
+  if (providerId === 'kokoro-tts' && failedCount === 0) {
+    toast.success(
+      `Page ${sceneOrder} · ${speechActions.length} narration clips saved on this device`,
+    );
+  }
   return {
     success: failedCount === 0,
     failedCount,

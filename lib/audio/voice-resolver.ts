@@ -45,6 +45,12 @@ export function resolveNarratorVoiceBinding(
   globalVoice: ResolvedVoice,
   providerConfigs: ProviderConfigMap,
 ): ResolvedVoice {
+  if (
+    globalVoice.providerId === 'kokoro-tts' &&
+    isTTSProviderEnabled('kokoro-tts', providerConfigs['kokoro-tts'])
+  ) {
+    return globalVoice;
+  }
   // A generated teacher can carry an older course-specific voice. The selected
   // managed Alice voice must win in both lectures and live teacher replies.
   if (

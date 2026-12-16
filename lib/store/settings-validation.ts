@@ -6,6 +6,7 @@
  */
 
 export type ProviderCfgLike = {
+  onDevice?: boolean;
   isServerConfigured?: boolean;
   apiKey?: string;
   requiresApiKey?: boolean;
@@ -36,7 +37,7 @@ export function isProviderUsable(cfg: ProviderCfgLike | undefined): boolean {
   // The user's authorization toggle wins too: a disabled provider with a
   // perfectly good key is still not selectable as a fallback target.
   if (cfg.enabled === false) return false;
-  if (cfg.isServerConfigured) return true;
+  if (cfg.onDevice || cfg.isServerConfigured) return true;
   // Keyless providers (e.g. Ollama) need an explicit user-provided baseUrl
   if (cfg.requiresApiKey === false) return !!cfg.baseUrl;
   return !!cfg.apiKey;
@@ -158,7 +159,13 @@ export function hasUsableLLMProvider(
 export function buildUsableFallbackOrder<T extends string>(
   config: Record<
     string,
-    { isServerConfigured?: boolean; apiKey?: string; serverDisabled?: boolean; enabled?: boolean }
+    {
+      isServerConfigured?: boolean;
+      apiKey?: string;
+      serverDisabled?: boolean;
+      enabled?: boolean;
+      onDevice?: boolean;
+    }
   >,
   opts?: { ignoreEnabledForServerConfigured?: boolean },
 ): T[] {
@@ -172,7 +179,7 @@ export function buildUsableFallbackOrder<T extends string>(
       .filter(([, c]) => c.isServerConfigured && serverUsable(c))
       .map(([id]) => id as T),
     ...Object.entries(config)
-      .filter(([, c]) => !c.isServerConfigured && clientUsable(c) && !!c.apiKey)
+      .filter(([, c]) => !c.isServerConfigured && clientUsable(c) && (!!c.apiKey || !!c.onDevice))
       .map(([id]) => id as T),
   ];
 }

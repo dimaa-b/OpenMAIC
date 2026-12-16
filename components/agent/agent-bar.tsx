@@ -1,5 +1,7 @@
 'use client';
 
+import { requestSpeech } from '@/lib/audio/kokoro-client';
+
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -153,7 +155,7 @@ function AgentVoicePill({
           voiceId,
           language: locale,
         });
-        const res = await fetch('/api/generate/tts', {
+        const res = await requestSpeech({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -434,7 +436,7 @@ function TeacherVoicePill({
           voiceId,
           language: locale,
         });
-        const res = await fetch('/api/generate/tts', {
+        const res = await requestSpeech({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

@@ -189,3 +189,40 @@ it('moves a saved Daniel lecture to Alice once, without resetting student voices
   const current = await freshStore(prior, 6);
   expect(current.getState().ttsVoice).toBe(prior.ttsVoice);
 });
+
+it('moves a saved ElevenLabs lesson to local speech and keeps the selected voice after syncing', async () => {
+  vi.stubEnv('NEXT_PUBLIC_KOKORO_TTS', 'true');
+  try {
+    const prior = {
+      ttsProviderId: 'elevenlabs-tts',
+      ttsVoice: 'Xb7hH8MSUJpSbSDYk0k2',
+      ttsProvidersConfig: { 'elevenlabs-tts': { enabled: true, isServerConfigured: true } },
+      ttsEnabled: true,
+      autoConfigApplied: true,
+    };
+    const store = await freshStore(prior, 6);
+    expect(store.getState()).toMatchObject({
+      ttsVoice: 'af_heart',
+      ttsProviderId: 'kokoro-tts',
+      ttsEnabled: true,
+    });
+    store.getState().setTTSVoice('bf_emma');
+    const mock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(
+        Response.json({ providers: {}, tts: { 'elevenlabs-tts': { disabled: true } } }),
+      );
+    try {
+      await store.getState().fetchServerProviders();
+    } finally {
+      mock.mockRestore();
+    }
+    expect(store.getState()).toMatchObject({
+      ttsVoice: 'bf_emma',
+      ttsProviderId: 'kokoro-tts',
+      ttsEnabled: true,
+    });
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});

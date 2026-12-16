@@ -251,6 +251,13 @@ export function TTSSettings({ selectedProviderId }: TTSSettingsProps) {
         </div>
       )}
 
+      {selectedProviderId === 'kokoro-tts' && (
+        <div className="rounded-lg border p-3 text-sm text-muted-foreground">
+          English speech runs in this browser. Keep the tab open while generating. The first use
+          downloads and caches the model (up to 326 MB).
+        </div>
+      )}
+
       {/* Server-configured notice */}
       {isServerConfigured && (
         <div className="rounded-lg border border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/30 p-3 text-sm text-blue-700 dark:text-blue-300">
