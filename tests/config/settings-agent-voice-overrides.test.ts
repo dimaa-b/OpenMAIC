@@ -226,3 +226,53 @@ it('moves a saved ElevenLabs lesson to local speech and keeps the selected voice
     vi.unstubAllEnvs();
   }
 });
+
+it('restores hosted Alice for existing Kokoro users when the deployment switches it off', async () => {
+  vi.stubEnv('NEXT_PUBLIC_KOKORO_TTS', 'false');
+  try {
+    const store = await freshStore(
+      {
+        ttsProviderId: 'kokoro-tts',
+        ttsVoice: 'bf_emma',
+        ttsSpeed: 1.1,
+        ttsEnabled: true,
+        autoConfigApplied: true,
+        ttsProvidersConfig: {
+          'kokoro-tts': { enabled: true, onDevice: true },
+          'elevenlabs-tts': { enabled: false, serverDisabled: true },
+        },
+      },
+      7,
+    );
+    const fetchProviders = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(
+        Response.json({
+          providers: {},
+          tts: { 'elevenlabs-tts': {} },
+          asr: {},
+          pdf: {},
+          image: {},
+          video: {},
+          webSearch: {},
+        }),
+      );
+    try {
+      await store.getState().fetchServerProviders();
+    } finally {
+      fetchProviders.mockRestore();
+    }
+    expect(store.getState()).toMatchObject({
+      ttsProviderId: 'elevenlabs-tts',
+      ttsVoice: 'Xb7hH8MSUJpSbSDYk0k2',
+      ttsEnabled: true,
+      ttsSpeed: 1.1,
+      ttsProvidersConfig: {
+        'kokoro-tts': { enabled: false },
+        'elevenlabs-tts': { enabled: true, isServerConfigured: true, modelId: 'eleven_v4' },
+      },
+    });
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});

@@ -57,7 +57,7 @@ import { isTTSProviderEnabled } from '@/lib/audio/provider-enablement';
 const log = createLogger('Settings');
 
 /** Persisted-blob version for zustand's `persist` `migrate` ladder. */
-const SETTINGS_PERSIST_VERSION = 7;
+const SETTINGS_PERSIST_VERSION = 8;
 const useLocalNarration = process.env.NEXT_PUBLIC_KOKORO_TTS === 'true';
 
 /**
@@ -2339,6 +2339,22 @@ export const useSettingsStore = create<SettingsState>()(
           if (state.ttsProvidersConfig)
             state.ttsProvidersConfig['kokoro-tts'] =
               getDefaultAudioConfig().ttsProvidersConfig['kokoro-tts'];
+        }
+        // Move local narration back to the hosted voice when the deployment
+        // explicitly switches Kokoro off. Preserve later manual selections.
+        if (version < 8 && process.env.NEXT_PUBLIC_KOKORO_TTS === 'false') {
+          const kokoro = state.ttsProvidersConfig?.['kokoro-tts'];
+          if (kokoro) kokoro.enabled = false;
+          if (state.ttsProviderId === 'kokoro-tts') {
+            state.ttsProviderId = 'elevenlabs-tts';
+            state.ttsVoice = ALICE_VOICE_ID;
+            state.ttsEnabled = true;
+            if (elevenLabs) {
+              elevenLabs.enabled = true;
+              elevenLabs.serverDisabled = false;
+              elevenLabs.modelId = TTS_PROVIDERS['elevenlabs-tts'].defaultModelId;
+            }
+          }
         }
         if (version >= 4) return state;
 
